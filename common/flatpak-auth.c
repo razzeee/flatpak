@@ -53,7 +53,7 @@ flatpak_auth_new_for_remote (FlatpakDir *dir,
   if (name == NULL && flatpak_dir_get_remote_oci (dir, remote))
     name = g_strdup ("org.flatpak.Authenticator.Oci");
 
-  if (name == NULL || *name == 0 /* or if no repo */)
+  if (name == NULL || *name == 0 )
     {
       flatpak_fail (error, _("No authenticator configured for remote `%s`"), remote);
       return NULL;

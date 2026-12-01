@@ -28,8 +28,6 @@ set -euo pipefail
 skip_without_bwrap
 skip_revokefs_without_fuse
 
-# Configure a repository, then set a collection ID on it and check that the ID
-# is saved in the config file.
 setup_repo
 install_repo
 
@@ -39,7 +37,6 @@ assert_file_has_content repos/test/config '^collection-id=org\.test\.Collection$
 
 ok "1 update repo to add collection ID"
 
-# Test that you’re not allowed to change the collection ID once it’s already set.
 if ${FLATPAK} build-update-repo --collection-id=org.test.Collection2 repos/test &> build-update-repo-error-log; then
     assert_not_reached "flatpak build-update-repo should not set a collection ID when one is already set"
 fi

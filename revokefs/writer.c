@@ -293,7 +293,6 @@ chase_request_any_and_path (RevokefsRequest *request,
 static int
 mask_mode (int mode)
 {
-  /* mask setuid, setgid and world-writable permissions bits */
   return mode & ~S_ISUID & ~S_ISGID & ~(S_IWGRP | S_IWOTH);
 }
 
@@ -588,7 +587,6 @@ handle_open (RevokefsRequest *request,
   int flags = request->arg2;
   int fd;
 
-  /* We handle O_TRUNC separately, a bit later */
   fd = openat (parent_fd, name, (flags & ~O_TRUNC) | O_NOFOLLOW, mask_mode (mode));
   if (fd == -1)
     response->result = -errno;
@@ -864,7 +862,6 @@ do_writer (int basefd_arg,
 
       if (size == 0)
         {
-          /* Fuse filesystem finished */
           exit (1);
         }
 

@@ -48,7 +48,6 @@ struct _FlatpakChainInputStreamClass
   GInputStreamClass parent_class;
 
   /*< private >*/
-  /* Padding for future expansion */
   void (*_g_reserved1) (void);
   void (*_g_reserved2) (void);
   void (*_g_reserved3) (void);

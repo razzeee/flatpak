@@ -102,4 +102,4 @@ gboolean flatpak_cache_http_uri (FlatpakHttpSession    *http_session,
                                  GCancellable          *cancellable,
                                  GError               **error);
 
-#endif /* __FLATPAK_UTILS_HTTP_H__ */
+#endif

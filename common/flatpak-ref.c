@@ -125,22 +125,22 @@ flatpak_ref_set_property (GObject      *object,
   switch (prop_id)
     {
     case PROP_NAME:
-      g_assert (priv->name == NULL); /* Construct-only */
+      g_assert (priv->name == NULL);
       priv->name = value_dup_ref_part (value);
       break;
 
     case PROP_ARCH:
-      g_assert (priv->arch == NULL); /* Construct-only */
+      g_assert (priv->arch == NULL);
       priv->arch = value_dup_ref_part (value);
       break;
 
     case PROP_BRANCH:
-      g_assert (priv->branch == NULL); /* Construct-only */
+      g_assert (priv->branch == NULL);
       priv->branch = value_dup_ref_part (value);
       break;
 
     case PROP_COMMIT:
-      g_assert (priv->commit == NULL); /* Construct-only */
+      g_assert (priv->commit == NULL);
       priv->commit = g_value_dup_string (value);
       break;
 
@@ -149,7 +149,7 @@ flatpak_ref_set_property (GObject      *object,
       break;
 
     case PROP_COLLECTION_ID:
-      g_assert (priv->collection_id == NULL); /* Construct-only */
+      g_assert (priv->collection_id == NULL);
       priv->collection_id = g_value_dup_string (value);
       break;
 
@@ -389,9 +389,9 @@ flatpak_ref_format_ref_cached (FlatpakRef *self)
     {
       full_ref_new = flatpak_ref_format_ref (self);
       if (!g_atomic_pointer_compare_and_exchange ((void**) &priv->cached_full_ref, NULL, full_ref_new))
-        g_free (full_ref_new); /* Raced with someone, free our version */
+        g_free (full_ref_new);
 
-      full_ref = (const char *)g_atomic_pointer_get (&priv->cached_full_ref); /* Now guaranteed to be non-NULL */
+      full_ref = (const char *)g_atomic_pointer_get (&priv->cached_full_ref);
     }
 
   return full_ref;

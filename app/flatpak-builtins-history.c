@@ -165,15 +165,10 @@ print_history (GPtrArray    *dirs,
         g_autofree char *ref_str = NULL;
         g_autofree char *remote = NULL;
 
-        /* determine whether to skip this entry */
-
         ref_str = get_field (j, "REF", error);
         if (*error)
           return FALSE;
 
-        /* Appstream pulls are probably not interesting, and they are confusing
-         * since by default we include the Application column which shows up blank.
-         */
         if (ref_str && ref_str[0] && g_str_has_prefix (ref_str, "appstream"))
           continue;
 
@@ -181,7 +176,6 @@ print_history (GPtrArray    *dirs,
         if (*error)
           return FALSE;
 
-        /* Exclude pull to temp repo */
         if (remote && remote[0] == '/')
           continue;
 
@@ -320,7 +314,6 @@ print_history (GPtrArray    *dirs,
                 oid = get_field (j, "OBJECT_UID", NULL);
                 if (oid)
                   {
-                    /* flatpak-system-helper acting on behalf of sb else */
                     g_autofree char *str = NULL;
                     uid = (uid_t) g_ascii_strtoull (oid, NULL, 10);
                     pwd = getpwuid (uid);
@@ -341,7 +334,6 @@ print_history (GPtrArray    *dirs,
                 oexe = get_field (j, "OBJECT_EXE", NULL);
                 if (oexe)
                   {
-                    /* flatpak-system-helper acting on behalf of sb else */
                     g_autofree char *otool = NULL;
                     g_autofree char *str = NULL;
 

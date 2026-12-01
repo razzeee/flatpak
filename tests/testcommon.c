@@ -482,7 +482,6 @@ typedef struct
 } TestData;
 
 const TestData test_data[] = {
-  /* typical cases for unsigned */
   { "-1", 10, 0, 2, 0, TRUE, G_NUMBER_PARSER_ERROR_INVALID },
   { "1", 10, 0, 2, 1, FALSE, 0},
   { "+1", 10, 0, 2, 0, TRUE, G_NUMBER_PARSER_ERROR_INVALID },
@@ -494,21 +493,17 @@ const TestData test_data[] = {
   { "3", 10, 0, 2, 0, TRUE, G_NUMBER_PARSER_ERROR_OUT_OF_BOUNDS },
   { "+3", 10, 0, 2, 0, TRUE, G_NUMBER_PARSER_ERROR_INVALID },
 
-  /* min == max cases for unsigned */
   { "2", 10, 2, 2, 2, FALSE, 0 },
   { "3", 10, 2, 2, 0, TRUE, G_NUMBER_PARSER_ERROR_OUT_OF_BOUNDS },
   { "1", 10, 2, 2, 0, TRUE, G_NUMBER_PARSER_ERROR_OUT_OF_BOUNDS },
 
-  /* invalid inputs */
   { "",   10,  0,  2,  0, TRUE, G_NUMBER_PARSER_ERROR_INVALID },
   { "a",  10,  0,  2,  0, TRUE, G_NUMBER_PARSER_ERROR_INVALID },
   { "1a", 10,  0,  2,  0, TRUE, G_NUMBER_PARSER_ERROR_INVALID },
 
-  /* leading/trailing whitespace */
   { " 1", 10,  0,  2,  0, TRUE, G_NUMBER_PARSER_ERROR_INVALID },
   { "1 ", 10,  0,  2,  0, TRUE, G_NUMBER_PARSER_ERROR_INVALID },
 
-  /* hexadecimal numbers */
   { "a",    16,   0, 15, 10, FALSE, 0 },
   { "0xa",  16,   0, 15,  0, TRUE, G_NUMBER_PARSER_ERROR_INVALID },
   { "-0xa", 16,   0, 15,  0, TRUE, G_NUMBER_PARSER_ERROR_INVALID },
@@ -851,7 +846,6 @@ test_name_matching (void)
   g_assert_true (res);
 }
 
-/* Test various syntax errors */
 static void
 test_filter_parser (void)
 {
@@ -932,26 +926,20 @@ test_filter (void)
     "allow app/com.bar.foo*/*/stable\n"
     "allow app/com.armed.foo*/arm\n"
     "allow runtime/com.gazonk\n"
-    "allow runtime/com.gazonk.*\t#comment*a*"; /* Note: lack of last newline to test */
+    "allow runtime/com.gazonk.*\t#comment*a*";
   struct {
     const char *ref;
     gboolean expected_result;
   } filter_refs[] = {
-     /* General denies (org/com)*/
      { "app/org.filter.this/mips64/stable", FALSE },
      { "app/com.filter.this/arm/stable", FALSE },
-     /* But net. not denied */
      { "app/net.dont.filter.this/mips64/stable", TRUE },
      { "runtime/net.dont.filter.this/mips64/1.0", TRUE },
 
-     /* Special allow overrides */
-
-     /* allow com.foo.bar */
      { "app/com.foo.bar/mips64/stable", TRUE },
      { "app/com.foo.bar/arm/foo", TRUE },
      { "runtime/com.foo.bar/mips64/1.0", TRUE },
 
-     /* allow app/com.bar.foo* / * /stable */
      { "app/com.bar.foo/mips64/stable", TRUE },
      { "app/com.bar.foo/arm/stable", TRUE },
      { "app/com.bar.foobar/mips64/stable", TRUE },
@@ -962,7 +950,6 @@ test_filter (void)
      { "app/com.bar.foobar/mips64/unstable", FALSE },
      { "runtime/com.bar.foo/mips64/stable", FALSE },
 
-     /* allow app/com.armed.foo* /arm */
      { "app/com.armed.foo/arm/stable", TRUE },
      { "app/com.armed.foo/arm/unstable", TRUE },
      { "app/com.armed.foo/mips64/stable", FALSE },
@@ -976,8 +963,6 @@ test_filter (void)
      { "runtime/com.armed.foo/mips64/stable", FALSE },
      { "runtime/com.armed.foobar/mips64/stable", FALSE },
 
-     /* allow runtime/com.gazonk */
-     /* allow runtime/com.gazonk.* */
      { "runtime/com.gazonk/mips64/1.0", TRUE },
      { "runtime/com.gazonk.Locale/mips64/1.0", TRUE },
      { "runtime/com.gazonked/mips64/1.0", FALSE },
@@ -1073,8 +1058,8 @@ test_describe_invalid_char (void)
     "\xcc\x88",           /* U+0308 COMBINING DIAERESIS */
     "\xef\xbb\xbf",       /* U+FEFF ZERO WIDTH NO-BREAK SPACE */
     "\xf0\x9f\x98\xb9",   /* U+1F639 CAT FACE WITH TEARS OF JOY */
-    "\xf0\x9f",           /* truncated valid UTF-8 */
-    "\xff",               /* not valid UTF-8 */
+    "\xf0\x9f",
+    "\xff",
   };
 
   for (size_t i = 0; i < G_N_ELEMENTS (inputs); i++)
@@ -1305,7 +1290,6 @@ typedef struct
 
 static const DisplayTest x11_display_tests[] =
 {
-  /* Valid test-cases */
   { ":0", FamilyLocal, "/tmp/.X11-unix/X0", NULL, "0" },
   { ":0.0", FamilyLocal, "/tmp/.X11-unix/X0", NULL, "0" },
   { ":42.0", FamilyLocal, "/tmp/.X11-unix/X42", NULL, "42" },
@@ -1314,7 +1298,6 @@ static const DisplayTest x11_display_tests[] =
   { "bees.example.com:23", FamilyWild, NULL, "bees.example.com", "23" },
   { "[::1]:0", FamilyInternet6, NULL, "::1", "0" },
 
-  /* Invalid test-cases */
   { "", 0 },
   { "nope", 0 },
   { ":!", 0 },
@@ -1382,7 +1365,6 @@ static EscapeData escapes[] = {
   /* U+1343F EGYPTIAN HIEROGLYPH END WALLED ENCLOSURE, non-printable and
    * outside BMP */
   {"\xF0\x93\x90\xBF", FLATPAK_ESCAPE_DEFAULT, "'\\U0001343F'"},
-  /* invalid utf-8 */
   {"\xD8\1", FLATPAK_ESCAPE_DEFAULT, "'\\xD8\\x01'"},
   {"\b \n abc ' \\", FLATPAK_ESCAPE_DEFAULT, "'\\x08 \\x0A abc \\' \\\\'"},
   {"\b \n abc ' \\", FLATPAK_ESCAPE_DO_NOT_QUOTE, "\\x08 \\x0A abc ' \\\\"},
@@ -1419,7 +1401,6 @@ static PathValidityData paths[] = {
   /* U+1343F EGYPTIAN HIEROGLYPH END WALLED ENCLOSURE, non-printable and
    * outside BMP */
   {"\xF0\x93\x90\xBF", FALSE},
-  /* invalid utf-8 */
   {"\xD8\1", FALSE},
 };
 

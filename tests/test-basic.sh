@@ -22,7 +22,6 @@ set -euo pipefail
 # shellcheck source=tests/libtest.sh
 . "$(dirname "$0")/libtest.sh"
 
-# This test looks for specific localized strings.
 export LC_ALL=C
 
 ${FLATPAK} --version > version_out

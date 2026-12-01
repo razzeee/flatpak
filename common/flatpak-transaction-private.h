@@ -37,4 +37,4 @@ void flatpak_transaction_set_flatpakref_or_update (FlatpakTransaction *self,
 
 #include "flatpak-dir-private.h"
 
-#endif /* __FLATPAK_TRANSACTION_PRIVATE_H__ */
+#endif

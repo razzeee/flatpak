@@ -37,4 +37,4 @@ FlatpakZstdCompressor *flatpak_zstd_compressor_new (int level);
 
 G_END_DECLS
 
-#endif /* __FLATPAK_ZSTD_COMPRESSOR_H__ */
+#endif

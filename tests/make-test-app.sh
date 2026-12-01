@@ -2,7 +2,6 @@
 
 set -e
 
-# Don't inherit the -x from the testsuite
 set +x
 
 DIR=$(mktemp -d)
@@ -26,7 +25,6 @@ EXTRA="${1-}"
 
 ARCH=$(flatpak --default-arch)
 
-# Init dir
 cat > "${DIR}/metadata" <<EOF
 [Application]
 name=$APP_ID
@@ -161,7 +159,6 @@ cat <<EOF > "${DIR}/files/share/metainfo/${APP_ID}.metainfo.xml"
 </components>
 EOF
 
-# Also check that the legacy path works
 mkdir -p "${DIR}/files/share/appdata"
 cat <<EOF > "${DIR}/files/share/appdata/${APP_ID}.cmd.appdata.xml"
 <?xml version="1.0" encoding="UTF-8"?>
@@ -202,11 +199,8 @@ mkdir -p repos
 flatpak build-export --no-update-summary --disable-sandbox ${collection_args} ${GPGARGS-} ${EXPORT_ARGS-} "${REPO}" "${DIR}" "${BRANCH}" >&2
 rm -rf "${DIR}"
 
-# build a locale extension
-
 DIR=$(mktemp -d)
 
-# Init dir
 cat > "${DIR}/metadata" <<EOF
 [Runtime]
 name=${APP_ID}.Locale
@@ -234,11 +228,8 @@ mkdir -p repos
 flatpak build-export --no-update-summary --runtime ${collection_args} ${GPGARGS-} ${EXPORT_ARGS-} "${REPO}" "${DIR}" "${BRANCH}" >&2
 rm -rf "${DIR}"
 
-# build a plugin extension
-
 DIR=$(mktemp -d)
 
-# Init dir
 cat > "${DIR}/metadata" <<EOF
 [Runtime]
 name=${APP_ID}.Plugin.fun

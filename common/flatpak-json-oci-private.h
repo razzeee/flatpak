@@ -135,7 +135,6 @@ const char *        flatpak_oci_manifest_get_layer_digest (FlatpakOciManifest *s
                                                            int                 i);
 GHashTable *        flatpak_oci_manifest_get_annotations (FlatpakOciManifest *self);
 
-/* Only useful for delta manifest */
 FlatpakOciDescriptor *flatpak_oci_manifest_find_delta_for (FlatpakOciManifest *deltamanifest,
                                                            const char         *from_diffid,
                                                            const char         *to_diffid);
@@ -170,7 +169,6 @@ FlatpakOciManifestDescriptor *flatpak_oci_index_get_manifest_for_arch (FlatpakOc
                                                                        const char      *oci_arch);
 
 int                           flatpak_oci_index_get_n_manifests (FlatpakOciIndex *self);
-/* Only useful for delta index */
 FlatpakOciDescriptor *flatpak_oci_index_find_delta_for (FlatpakOciIndex *delta_index,
                                                         const char      *for_digest);
 
@@ -335,4 +333,4 @@ struct _FlatpakOciIndexResponseClass
   FlatpakJsonClass parent_class;
 };
 
-#endif /* __FLATPAK_JSON_OCI_H__ */
+#endif

@@ -64,4 +64,4 @@ FLATPAK_EXTERN GQuark  flatpak_portal_error_quark (void);
 
 G_END_DECLS
 
-#endif /* FLATPAK_PORTAL_ERROR_H */
+#endif

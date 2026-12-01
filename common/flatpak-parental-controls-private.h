@@ -32,4 +32,4 @@ gboolean flatpak_oars_check_rating (GHashTable   *content_rating,
                                     const gchar  *content_rating_type,
                                     MctAppFilter *filter);
 
-#endif /* __FLATPAK_PARENTAL_CONTROLS_PRIVATE_H__ */
+#endif

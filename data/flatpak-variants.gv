@@ -1,4 +1,3 @@
-/* Commanly used, give a name */
 type Metadata [string] variant;
 type Checksum []byte;
 

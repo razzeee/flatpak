@@ -33,4 +33,4 @@ FlatpakTransaction * flatpak_cli_transaction_new (FlatpakDir * dir,
                                                   gboolean non_default_arch,
                                                   GError **error);
 
-#endif /* __FLATPAK_CLI_TRANSACTION_H__ */
+#endif

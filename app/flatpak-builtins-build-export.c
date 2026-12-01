@@ -181,27 +181,17 @@ commit_filter (OstreeRepo *repo,
 {
   guint mode;
 
-  /* No user info */
   g_file_info_set_attribute_uint32 (file_info, "unix::uid", 0);
   g_file_info_set_attribute_uint32 (file_info, "unix::gid", 0);
 
-  /* In flatpak, there is no real reason for files to have different
-   * permissions based on the group or user really, everything is
-   * always used readonly for everyone. Having things be writeable
-   * for anyone but the user just causes risks for the system-installed
-   * case. So, we canonicalize the mode to writable only by the user,
-   * readable to all, and executable for all for directories and
-   * files that the user can execute.
-   */
   mode = g_file_info_get_attribute_uint32 (file_info, "unix::mode");
   if (g_file_info_get_file_type (file_info) == G_FILE_TYPE_DIRECTORY)
     mode = 0755 | S_IFDIR;
   else if (g_file_info_get_file_type (file_info) == G_FILE_TYPE_REGULAR)
     {
-      /* If use can execute, make executable by all */
       if (mode & S_IXUSR)
         mode = 0755 | S_IFREG;
-      else /* otherwise executable by none */
+      else
         mode = 0644 | S_IFREG;
     }
   g_file_info_set_attribute_uint32 (file_info, "unix::mode", mode);
@@ -486,7 +476,6 @@ validate_desktop_file (GFile      *desktop_file,
     g_print (_("WARNING: Failed to validate desktop file %s: %s\n"), path, stdout_buf);
 
 check_refs:
-  /* Test that references to other files are valid */
 
   key_file = g_key_file_new ();
   if (!g_key_file_load_from_file (key_file, path, G_KEY_FILE_NONE, error))
@@ -979,9 +968,6 @@ flatpak_builtin_build_export (int argc, char **argv, GCancellable *cancellable, 
   if (opt_disable_fsync)
     ostree_repo_set_disable_fsync (repo, TRUE);
 
-  /* Get the canonical collection ID which we’ll use for the commit. This might
-   * be %NULL if the existing repo doesn’t have one and none was specified on
-   * the command line. */
   collection_id = ostree_repo_get_collection_id (repo);
 
   if (!ostree_repo_prepare_transaction (repo, NULL, cancellable, error))
@@ -1079,7 +1065,6 @@ flatpak_builtin_build_export (int argc, char **argv, GCancellable *cancellable, 
     g_variant_dict_insert_value (&metadata_dict, "xa.token-type",
                                  g_variant_new_int32 (GINT32_TO_LE (opt_token_type)));
 
-  /* Skip "" subsets as they mean everything, so no  */
   if (get_subsets (opt_subsets, &subsets_v))
     g_variant_dict_insert_value (&metadata_dict, "xa.subsets", subsets_v);
 
@@ -1194,14 +1179,14 @@ flatpak_complete_build_export (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* LOCATION */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
 
       flatpak_complete_dir (completion);
       break;
 
-    case 2: /* DIR */
+    case 2:
       flatpak_complete_dir (completion);
       break;
     }

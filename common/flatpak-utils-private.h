@@ -37,17 +37,14 @@
 #define AUTOFS_SUPER_MAGIC 0x0187
 
 #define FLATPAK_XA_CACHE_VERSION 2
-/* version 1 added extra data download size */
-/* version 2 added ot.ts timestamps (to new format) */
 
 #define FLATPAK_XA_SUMMARY_VERSION 1
 /* version 0/missing is standard ostree summary,
  * version 1 is compact format with inline cache and no deltas
  */
 
-/* These are key names in the per-ref metadata in the summary */
 #define OSTREE_COMMIT_TIMESTAMP "ostree.commit.timestamp"
-#define OSTREE_COMMIT_TIMESTAMP2 "ot.ts" /* Shorter version of the above */
+#define OSTREE_COMMIT_TIMESTAMP2 "ot.ts"
 
 #define FLATPAK_SUMMARY_DIFF_HEADER "xadf"
 
@@ -127,7 +124,6 @@ gboolean flatpak_remove_dangling_symlinks (GFile        *dir,
 gboolean flatpak_g_ptr_array_contains_string (GPtrArray  *array,
                                               const char *str);
 
-/* Returns the first string in subset that is not in strv */
 static inline const gchar *
 g_strv_subset (const gchar * const *strv,
                const gchar * const *subset)
@@ -399,4 +395,4 @@ int flatpak_accept_fd_argument (const char  *option_name,
                                 const char  *value,
                                 GError     **error);
 
-#endif /* __FLATPAK_UTILS_H__ */
+#endif

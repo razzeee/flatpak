@@ -176,11 +176,11 @@ operation_error (FlatpakTransaction            *transaction,
   print_op_error_msg (op_type, rref, msg, non_fatal);
 
   if (non_fatal)
-    return TRUE; /* Continue */
+    return TRUE;
 
   self->got_error = TRUE;
 
-  return non_fatal; /* Continue if non-fatal */
+  return non_fatal;
 }
 
 static void
@@ -195,7 +195,6 @@ install_authenticator (FlatpakTransaction            *old_transaction,
 
   if (dir == NULL)
     {
-      /* This should not happen */
       g_warning ("No dir in install_authenticator");
       return;
     }
@@ -273,7 +272,7 @@ flatpak_quiet_transaction_run (FlatpakTransaction *transaction,
   if (self->got_error)
     {
       g_clear_error (error);
-      return FALSE; /* Don't report on stderr, we already reported */
+      return FALSE;
     }
 
   if (!res)

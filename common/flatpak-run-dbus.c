@@ -104,7 +104,6 @@ add_bwrap_wrapper (FlatpakBwrap *bwrap,
   if (!flatpak_bwrap_bundle_args (bwrap, 1, -1, FALSE, error))
     return FALSE;
 
-  /* End of options: the next argument will be the executable name */
   flatpak_bwrap_add_arg (bwrap, "--");
 
   return TRUE;
@@ -153,7 +152,6 @@ flatpak_run_maybe_start_dbus_proxy (FlatpakBwrap *app_bwrap,
   flatpak_bwrap_add_fd (proxy_bwrap, sync_fd);
   flatpak_bwrap_add_arg_printf (proxy_bwrap, "--fd=%d", sync_fd);
 
-  /* Note: This steals the fds from proxy_arg_bwrap */
   flatpak_bwrap_append_bwrap (proxy_bwrap, proxy_arg_bwrap);
 
   if (!flatpak_bwrap_bundle_args (proxy_bwrap, proxy_start_index, -1, TRUE, error))
@@ -178,7 +176,6 @@ flatpak_run_maybe_start_dbus_proxy (FlatpakBwrap *app_bwrap,
      fails to start. */
   g_clear_pointer (&proxy_bwrap, flatpak_bwrap_free);
 
-  /* Sync with proxy, i.e. wait until its listening on the sockets */
   if (read (app_bwrap->sync_fds[0], &x, 1) != 1)
     {
       g_set_error_literal (error, G_IO_ERROR, g_io_error_from_errno (errno),

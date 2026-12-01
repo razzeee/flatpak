@@ -328,7 +328,7 @@ flatpak_bundle_ref_new (GFile   *file,
   if (metadata_contents)
     priv->metadata = g_bytes_new_take (metadata_contents,
                                        strlen (metadata_contents));
-  metadata_contents = NULL; /* Stolen */
+  metadata_contents = NULL;
 
   appstream = g_variant_lookup_value (metadata, "appdata", G_VARIANT_TYPE_BYTESTRING);
   if (appstream)

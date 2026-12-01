@@ -47,12 +47,9 @@ ok "create bundles client-side"
 ${FLATPAK} uninstall ${U} -y org.test.Hello >&2
 ${FLATPAK} install ${U} -y --bundle bundles/hello.flatpak >&2
 
-# Installing again without reinstall option should fail...
 assert_fail ${FLATPAK} install ${U} -y --bundle bundles/hello.flatpak >&2
-# Now with reinstall option it should pass...
 ${FLATPAK} install ${U} -y --bundle bundles/hello.flatpak --reinstall >&2
 
-# This should have installed the runtime dependency too
 assert_has_file $FL_DIR/repo/refs/remotes/test-repo/runtime/org.test.Platform/$ARCH/master
 
 assert_has_file $FL_DIR/repo/refs/remotes/hello-origin/app/org.test.Hello/$ARCH/master
@@ -71,7 +68,6 @@ assert_has_file $FL_DIR/app/org.test.Hello/$ARCH/master/active/metadata
 assert_has_dir $FL_DIR/app/org.test.Hello/$ARCH/master/active/files
 assert_has_dir $FL_DIR/app/org.test.Hello/$ARCH/master/active/export
 assert_has_file $FL_DIR/exports/share/applications/org.test.Hello.desktop
-# Ensure Exec key is rewritten
 assert_file_has_content $FL_DIR/exports/share/applications/org.test.Hello.desktop "^Exec=.*flatpak run --branch=master --arch=$ARCH --command=hello\.sh org\.test\.Hello$"
 assert_has_file $FL_DIR/exports/share/icons/hicolor/64x64/apps/org.test.Hello.png
 assert_has_file $FL_DIR/exports/share/icons/HighContrast/64x64/apps/org.test.Hello.png
@@ -95,7 +91,6 @@ if command -v update-desktop-database >/dev/null &&
    command -v update-mime-database >/dev/null &&
    command -v gtk-update-icon-cache >/dev/null &&
    test -f /usr/share/icons/hicolor/index.theme; then
-    # Ensure triggers ran
     assert_has_file $FL_DIR/exports/share/applications/mimeinfo.cache
     assert_file_has_content $FL_DIR/exports/share/applications/mimeinfo.cache x-test/Hello
     assert_has_file $FL_DIR/exports/share/icons/hicolor/icon-theme.cache

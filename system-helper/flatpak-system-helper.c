@@ -79,16 +79,16 @@ typedef struct
   FlatpakSystemHelper *object;
   GDBusMethodInvocation *invocation;
   GCancellable *cancellable;
-  gboolean preserve_pull;     /* Whether to preserve partially pulled repo on pull failure */
+  gboolean preserve_pull;
 
   guint watch_id;
-  uid_t uid;                  /* uid of the client initiating the pull */
+  uid_t uid;
 
-  gint client_socket;         /* fd that is send back to the client for spawning revoke-fuse */
+  gint client_socket;
   gint backend_exit_socket;   /* write end of a pipe which helps terminating revokefs backend if
                                  system helper exits abruptly */
 
-  gchar *src_dir;             /* source directory containing the actual child repo */
+  gchar *src_dir;
   gchar *unique_name;
 
   GSubprocess *revokefs_backend;
@@ -183,11 +183,6 @@ unref_skeleton_in_timeout (void)
     g_bus_unown_name (name_owner_id);
   name_owner_id = 0;
 
-  /* After we've lost the name or idled we drop the main ref on the helper
-     so that we'll exit when it drops to zero. However, if there are
-     outstanding calls these will keep the refcount up during the
-     execution of them. We do the unref on a timeout to make sure
-     we're completely draining the queue of (stale) requests. */
   g_timeout_add (500, unref_skeleton_in_timeout_cb, NULL);
 }
 
@@ -242,7 +237,6 @@ dir_get_system (const char             *installation,
   else
     system = flatpak_dir_get_system_default ();
 
-  /* This can happen in case of error with flatpak_dir_get_system_by_id(). */
   if (system == NULL)
     return NULL;
 
@@ -328,16 +322,10 @@ take_ongoing_pull_by_dir (const char *src_dir,
     {
       if (pull && pull->uid == uid)
         {
-          /* Keep src_dir key inside hashtable but remove its OngoingPull
-           * value and set it to NULL. This way src_dir is still marked
-           * as in-use (as Deploy or CancelPull might be executing on it,
-           * whereas OngoingPull ownership is transferred to respective
-           * callers. */
           g_hash_table_insert (cache_dirs_in_use, cache_dir_name, NULL);
         }
       else
         {
-          /* Otherwise, re-insert what is currently there and return NULL */
           g_hash_table_insert (cache_dirs_in_use, cache_dir_name, pull);
           pull = NULL;
         }
@@ -416,7 +404,6 @@ handle_deploy (FlatpakSystemHelper   *object,
           return G_DBUS_METHOD_INVOCATION_HANDLED;
         }
 
-      /* Ensure that pull's uid is same as the caller's uid */
       if (!get_connection_uid (invocation, &uid, &local_error))
         {
           g_dbus_method_invocation_return_gerror (invocation, local_error);
@@ -854,7 +841,7 @@ handle_deploy_appstream (FlatpakSystemHelper   *object,
             }
         }
     }
-  else /* empty path == local pull */
+  else
     {
       g_autoptr(FlatpakRemoteState) state = NULL;
       g_autoptr(GError) first_error = NULL;
@@ -1441,8 +1428,8 @@ check_for_system_helper_user (struct passwd  *passwd,
   int err;
 
   bufsize = sysconf (_SC_GETPW_R_SIZE_MAX);
-  if (bufsize == -1)          /* Value was indeterminate */
-     bufsize = 16384;        /* Should be more than enough */
+  if (bufsize == -1)
+     bufsize = 16384;
 
   while (!result)
     {
@@ -1450,13 +1437,13 @@ check_for_system_helper_user (struct passwd  *passwd,
       err = getpwnam_r (SYSTEM_HELPER_USER, passwd, buf, bufsize, &result);
       if (result == NULL)
         {
-          if (err == ERANGE)     /* Insufficient buffer space */
+          if (err == ERANGE)
             {
               g_free (buf);
               bufsize *= 2;
               continue;
             }
-          else if (err == 0)     /* User SYSTEM_HELPER_USER 's record was not found*/
+          else if (err == 0)
             {
               g_set_error (error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND,
                            "User %s does not exist in password file entry", SYSTEM_HELPER_USER);
@@ -1656,10 +1643,9 @@ reuse_cache_dir_if_available (const gchar    *repo_tmp,
             {
               struct stat st_buf;
 
-              /* We are able to find a cache dir which is not in use. */
               if (stat (cache_dir_name, &st_buf) == 0 &&
-                  st_buf.st_uid == passwd->pw_uid &&        /* should be owned by SYSTEM_HELPER_USER */
-                  (st_buf.st_mode & 0022) == 0)             /* should not be world-writeable */
+                  st_buf.st_uid == passwd->pw_uid &&
+                  (st_buf.st_mode & 0022) == 0)
                 {
                   gboolean did_not_exist = g_hash_table_insert (cache_dirs_in_use,
                                                                 g_strdup (cache_dir_name),
@@ -1920,12 +1906,10 @@ flatpak_authorize_method_handler (GDBusInterfaceSkeleton *interface,
   gboolean authorized = FALSE;
   gboolean no_interaction = FALSE;
 
-  /* Ensure we don't idle exit */
   schedule_idle_callback ();
 
   if (on_session_bus)
     {
-      /* This is test code, make sure it never runs with privileges */
       g_assert (geteuid () != 0);
       g_assert (getuid () != 0);
       g_assert (getegid () != 0);
@@ -1943,8 +1927,6 @@ flatpak_authorize_method_handler (GDBusInterfaceSkeleton *interface,
       g_variant_get_child (parameters, 3, "&s", &origin);
       g_variant_get_child (parameters, 6, "&s", &installation);
 
-      /* For metadata updates, redirect to the metadata-update action which
-       * should basically always be allowed */
       if (g_strcmp0 (ref_str, OSTREE_REPO_METADATA_REF) == 0)
         {
           action = "org.freedesktop.Flatpak.metadata-update";
@@ -2314,7 +2296,6 @@ message_handler (const gchar   *log_domain,
                  const gchar   *message,
                  gpointer       user_data)
 {
-  /* Make this look like normal console output */
   if (log_level & (G_LOG_LEVEL_DEBUG | G_LOG_LEVEL_INFO))
     g_printerr ("FH: %s\n", message);
   else
@@ -2449,7 +2430,6 @@ main (int    argc,
 
   cache_dirs_in_use = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
 
-  /* Ensure we don't idle exit */
   schedule_idle_callback ();
 
   main_loop = g_main_loop_new (NULL, FALSE);

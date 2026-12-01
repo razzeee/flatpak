@@ -120,14 +120,10 @@ static guint32 flatpak_context_bitmask_from_string (const char *name, const char
 typedef struct FlatpakPermission FlatpakPermission;
 
 struct FlatpakPermission {
-  /* Is the permission unconditionally allowed */
   gboolean allowed;
-  /* When layering, reset all permissions below */
   gboolean reset;
-  /* Assumes allowed is false */
   GPtrArray *conditionals;
 
-  /* Only used during deserialization */
   gboolean disallow_if_conditional;
   gboolean disallow_if_conditional_original_reset;
   GPtrArray *disallow_if_conditional_original_conditionals;
@@ -192,8 +188,6 @@ static void
 flatpak_permission_set_allowed (FlatpakPermission *permission)
 {
   permission->allowed = TRUE;
-  /* We reset even when allowed, because lower layer conditionals being added
-   * at merge would make this non-conditional layer conditional. */
   permission->reset = TRUE;
   g_ptr_array_set_size (permission->conditionals, 0);
 }
@@ -202,11 +196,9 @@ static void
 flatpak_permission_set_allowed_if (FlatpakPermission *permission,
                                    const char        *condition)
 {
-  /* If we are already unconditionally allowed, don't add useless conditionals */
   if (permission->allowed)
     return;
 
-  /* Check if its already there */
   if (g_ptr_array_find_with_equal_func (permission->conditionals,
                                         condition,
                                         g_str_equal, NULL))
@@ -224,25 +216,14 @@ flatpak_permission_serialize (FlatpakPermission *permission,
 {
   if (permission->allowed)
     {
-      /* Completely allowed */
-
       g_ptr_array_add (res, g_strdup (name));
       g_assert (permission->conditionals->len == 0);
-      /* A non-conditional add always implies reset, so no need to serialize that */
     }
   else if (permission->conditionals->len > 0)
     {
-      /* Partially allowed */
-
       if (permission->reset && !flatten)
         g_ptr_array_add (res, g_strdup_printf ("!%s", name));
 
-      /* As backwards compat for pre-conditional flatpaks we unconditionally
-       * add this first. New versions will ignore this if there are
-       * any conditionals.
-       * Note: This may result in both "!foo" and "foo", but that
-       * is fine as the "foo" is last and wins for older flatpaks.
-       */
       g_ptr_array_add (res, g_strdup (name));
 
       for (size_t i = 0; i < permission->conditionals->len; i++)
@@ -254,8 +235,6 @@ flatpak_permission_serialize (FlatpakPermission *permission,
     }
   else
     {
-      /* Completely disallowed */
-
       if (!flatten)
         g_ptr_array_add (res, g_strdup_printf ("!%s", name));
     }
@@ -270,14 +249,10 @@ flatpak_permission_to_args (FlatpakPermission *permission,
 {
   if (permission->allowed)
     {
-      /* Completely allowed */
-
       g_ptr_array_add (args, g_strdup_printf ("--%s=%s", argname, name));
     }
   else if (permission->conditionals->len > 0)
     {
-      /* Partially allowed */
-
       if (permission->reset)
         g_ptr_array_add (args, g_strdup_printf ("--%s=%s", noargname, name));
 
@@ -291,8 +266,6 @@ flatpak_permission_to_args (FlatpakPermission *permission,
     }
   else
     {
-      /* Completely disallowed */
-
       g_ptr_array_add (args, g_strdup_printf ("--%s=%s", noargname, name));
     }
 }
@@ -302,14 +275,8 @@ flatpak_permission_deserialize (FlatpakPermission *permission,
                                 gboolean           negated,
                                 const char        *maybe_condition)
 {
-  /* This can't use the flatpak_permission_set_ helpers, because we
-   * have to be wary of the backward compat non-conditional permission
-   * in case conditionals are used. */
-
   if (maybe_condition == NULL)
     {
-      /* Non-conditional option, these are always before conditionals,
-       * but if non-negated could be backwards compat for later conditional. */
       if (negated)
         {
           permission->allowed = FALSE;
@@ -319,7 +286,6 @@ flatpak_permission_deserialize (FlatpakPermission *permission,
         {
           GPtrArray *tmp;
 
-          /* Allow us to revert this if it is a backwards compat */
           permission->disallow_if_conditional = TRUE;
           permission->disallow_if_conditional_original_reset = permission->reset;
           tmp = permission->conditionals;
@@ -333,12 +299,10 @@ flatpak_permission_deserialize (FlatpakPermission *permission,
     }
   else
     {
-      /* Conditional option */
       if (permission->disallow_if_conditional)
         {
           GPtrArray *tmp;
 
-          /* Previous allow was a backward compat, revert it */
           permission->allowed = FALSE;
           permission->reset = permission->disallow_if_conditional_original_reset;
           permission->disallow_if_conditional = FALSE;
@@ -371,7 +335,6 @@ flatpak_permission_merge (FlatpakPermission *permission,
     {
       const char *conditional = other_permission->conditionals->pdata[i];
 
-      /* Check if its already there */
       if (g_ptr_array_find_with_equal_func (permission->conditionals,
                                             conditional,
                                             g_str_equal, NULL))
@@ -382,7 +345,6 @@ flatpak_permission_merge (FlatpakPermission *permission,
 
   g_ptr_array_sort (permission->conditionals, flatpak_strcmp0_ptr);
 
-  /* Internal consistency check */
   if (permission->allowed)
     g_assert (permission->conditionals->len == 0);
 }
@@ -406,12 +368,9 @@ flatpak_permission_compute_allowed (FlatpakPermission                *permission
         flatpak_context_bitmask_from_string (condition_str,
                                              flatpak_context_conditions);
 
-      /* If condition is 0 it means this version of flatpak doesn't know
-       * about the condition and it cannot be satisfied. */
       if (condition == 0)
         continue;
 
-      /* Conditions which are always true in this version of flatpak */
       if (condition & flatpak_context_true_conditions)
         {
           if (!negated)
@@ -419,12 +378,10 @@ flatpak_permission_compute_allowed (FlatpakPermission                *permission
           continue;
         }
 
-      /* Conditions which need runtime evaluation */
       if (evaluator && evaluator (condition) == !negated)
         return TRUE;
    }
 
-  /* No condition evaluated to TRUE, so disable the thing */
   return FALSE;
 }
 
@@ -434,15 +391,12 @@ flatpak_permission_adds_permissions (FlatpakPermission *old,
 {
   size_t i = 0, j = 0;
 
-  /* Already unconditionally allowed, can't add more */
   if (old->allowed)
     return FALSE;
 
-  /* Upgrading from conditional to unconditional */
   if (new->allowed)
     return TRUE;
 
-  /* More conditionals means more ways to grant the permission (OR) */
   if (new->conditionals->len > old->conditionals->len)
     return TRUE;
 
@@ -453,22 +407,21 @@ flatpak_permission_adds_permissions (FlatpakPermission *old,
       int res;
 
       res = strcmp (old_cond, new_cond);
-      if (res == 0) /* Same conditional */
+      if (res == 0)
         {
           i++;
           j++;
         }
-      else if (res < 0) /* Old conditional was removed */
+      else if (res < 0)
         {
           i++;
         }
-      else /* New conditional not in old — adds permissions */
+      else
         {
           return TRUE;
         }
     }
 
-  /* New conditionals remain that weren't matched in old */
   return j < new->conditionals->len;
 }
 
@@ -722,7 +675,7 @@ flatpak_permissions_adds_permissions (GHashTable *old,
         {
           if (new_permission->allowed ||
               new_permission->conditionals->len > 0)
-            return TRUE; /* new is completely new permission */
+            return TRUE;
         }
     }
 
@@ -735,24 +688,19 @@ static void flatpak_permissions_test_basic (void)
   /* This is in canonical form, so must be kept sorted by name */
   const char *perms_strv[] =
     {
-      /* Regular unconditional allowed (resets) */
       "allowed",
 
-      /* conditional allowed with two conditions (doesn't reset) */
-      "cond1", /* backwards compat */
+      "cond1",
       "if:cond1:check1",
       "if:cond1:check2",
 
-      /* conditional allowed with one conditions (doesn't reset) */
-      "cond2", /* backwards compat */
+      "cond2",
       "if:cond2:check3",
 
-      /* conditional allowed (resets) */
-      "!cond3", /* reset */
-      "cond3", /* backwards compat */
+      "!cond3",
+      "cond3",
       "if:cond3:check3",
 
-      /* Regular unconditional disallowed (resets) */
       "!disallowed",
 
       NULL,
@@ -767,11 +715,9 @@ static void flatpak_permissions_test_basic (void)
 
       "--socket-if=cond2:check3",
 
-      /* conditional allowed (resets) */
       "--nosocket=cond3",
       "--socket-if=cond3:check3",
 
-      /* Regular unconditional disallowed (resets) */
       "--nosocket=disallowed",
 
       NULL,
@@ -779,7 +725,6 @@ static void flatpak_permissions_test_basic (void)
 
   GError *error = NULL;
 
-  /* Test parsing */
   g_autoptr(GHashTable) perms = flatpak_permissions_new ();
   gboolean ok = flatpak_permissions_from_strv (perms, perms_strv, &error);
   g_assert_true(ok);
@@ -822,7 +767,6 @@ static void flatpak_permissions_test_basic (void)
   g_assert(cond3->conditionals->len == 1);
   g_assert_cmpstr(cond3->conditionals->pdata[0], ==, "check3");
 
-  /* Test roundtrip */
   g_auto(GStrv) new_strv = flatpak_permissions_to_strv (perms, FALSE);
   g_assert_cmpstrv (perms_strv, new_strv);
 
@@ -831,7 +775,6 @@ static void flatpak_permissions_test_basic (void)
   g_ptr_array_add(args, NULL);
   g_assert_cmpstrv (perms_args, args->pdata);
 
-  /* Test copy */
   g_autoptr(FlatpakPermission) cond1_copy = flatpak_permission_dup(cond1);
   g_assert_nonnull(cond1_copy);
   g_assert_false(cond1_copy->allowed);
@@ -840,7 +783,6 @@ static void flatpak_permissions_test_basic (void)
   g_assert_cmpstr(cond1_copy->conditionals->pdata[0], ==, "check1");
   g_assert_cmpstr(cond1_copy->conditionals->pdata[1], ==, "check2");
 
-  /* Test setters: */
   {
     g_autoptr(FlatpakPermission) copy = flatpak_permission_dup(cond1);
     flatpak_permission_set_allowed (copy);
@@ -868,7 +810,6 @@ static void flatpak_permissions_test_basic (void)
     g_assert_cmpstr(copy->conditionals->pdata[2], ==, "check2");
   }
 
-  /* Test merge */
   {
     g_autoptr(FlatpakPermission) copy = flatpak_permission_dup(cond1);
     flatpak_permission_merge (copy, allowed);
@@ -884,7 +825,6 @@ static void flatpak_permissions_test_basic (void)
     g_assert(copy->conditionals->len == 0);
   }
   {
-    /* Merge from non-reset conditional */
     g_autoptr(FlatpakPermission) copy = flatpak_permission_dup(cond1);
     flatpak_permission_merge (copy, cond2);
     g_assert_false (copy->allowed);
@@ -892,7 +832,6 @@ static void flatpak_permissions_test_basic (void)
     g_assert(copy->conditionals->len == 3);
   }
   {
-    /* Merge from reset conditional */
     g_autoptr(FlatpakPermission) copy = flatpak_permission_dup(cond1);
     flatpak_permission_merge (copy, cond3);
     g_assert_false (copy->allowed);
@@ -904,8 +843,6 @@ static void flatpak_permissions_test_basic (void)
 static void flatpak_permissions_test_backwards_compat (void)
 {
   {
-    /* Deserialize if:wayland:foo;wayland
-     * The last wayland makes it unconditional. */
     g_autoptr(FlatpakPermission) perm = flatpak_permission_new ();
 
     flatpak_permission_deserialize (perm, FALSE, "foo");
@@ -916,9 +853,6 @@ static void flatpak_permissions_test_backwards_compat (void)
   }
 
   {
-    /* Deserialize wayland;if:wayland:foo;wayland
-     * Should be the same as the one above. The first wayland is just for
-     * backwards compat. */
     g_autoptr(FlatpakPermission) perm = flatpak_permission_new ();
 
     flatpak_permission_deserialize (perm, FALSE, NULL);
@@ -930,9 +864,6 @@ static void flatpak_permissions_test_backwards_compat (void)
   }
 
   {
-    /* Deserialize if:wayland:foo;wayland;if:wayland:bar
-     * Now the wayland is before a conditional, so it acts as backwards
-     * compat. */
     g_autoptr(FlatpakPermission) perm = flatpak_permission_new ();
 
     flatpak_permission_deserialize (perm, FALSE, "foo");
@@ -978,7 +909,6 @@ static void flatpak_permissions_test_fallback_x11 (void)
     g_assert_true (wayland->allowed);
   }
 
-  /* If we only add a conditional, we don't reset fallback-x11 */
   {
     g_autoptr(GHashTable) res_perms = NULL;
     g_autoptr(GHashTable) perms2 = NULL;
@@ -1030,7 +960,6 @@ static void flatpak_permissions_test_fallback_x11 (void)
     g_assert_true (wayland->allowed);
   }
 
-  /* If we set x11, we reset conditionals *and* fallback-x11 */
   {
     g_autoptr(GHashTable) res_perms = NULL;
     g_autoptr(GHashTable) perms2 = NULL;
@@ -1176,7 +1105,7 @@ FLATPAK_INTERNAL_TEST("/context/permissions/fallback-x11",
 FLATPAK_INTERNAL_TEST("/context/permissions/negated-args",
                       flatpak_permissions_test_negated_args);
 
-#endif /* INCLUDE_INTERNAL_TESTS */
+#endif
 
 FlatpakContext *
 flatpak_context_new (void)
@@ -1568,8 +1497,6 @@ get_xdg_dir_from_prefix (const char  *prefix,
   return FALSE;
 }
 
-/* This looks only in the xdg dirs (config, cache, data), not the user
-   definable ones */
 static char *
 get_xdg_dir_from_string (const char  *filesystem,
                          const char **suffix,
@@ -1703,7 +1630,6 @@ get_xdg_user_dir_from_string (const char  *filesystem,
         *dir = g_strdup (dir_out);
       return TRUE;
     }
-  /* Don't support xdg-run without suffix, because that doesn't work */
   if (strcmp (prefix, "xdg-run") == 0 &&
       *rest != 0)
     {
@@ -1856,14 +1782,10 @@ parse_filesystem_flags (const char            *filesystem,
               return NULL;
             }
 
-          /* We internally handle host:reset (etc) as host-reset, only exposing it as a flag in the public
-             part to allow it to be ignored (with a warning) for old flatpak versions */
           g_string_append (s, "-reset");
         }
     }
 
-  /* Postcondition check: the code above should make some results
-   * impossible */
   if (negated)
     {
       g_assert (mode == FLATPAK_FILESYSTEM_MODE_NONE);
@@ -1871,12 +1793,9 @@ parse_filesystem_flags (const char            *filesystem,
   else
     {
       g_assert (mode > FLATPAK_FILESYSTEM_MODE_NONE);
-      /* This flag is only applicable to --nofilesystem */
       g_assert (!reset);
     }
 
-  /* Postcondition check: filesystem token is host-reset iff reset flag
-   * was found */
   if (reset)
     g_assert (g_str_equal (s->str, "host-reset"));
   else
@@ -1905,7 +1824,6 @@ flatpak_context_parse_filesystem (const char             *filesystem_and_mode,
   if (filesystem == NULL)
     return FALSE;
 
-  /* Forbid /../ in paths */
   if (g_str_has_suffix (filesystem, "/..") ||
       strstr (filesystem, "/../") != NULL)
     {
@@ -1919,7 +1837,6 @@ flatpak_context_parse_filesystem (const char             *filesystem_and_mode,
 
   if (slash != NULL)
     {
-      /* Convert "//" and "/./" to "/" */
       for (; slash != NULL; slash = strchr (slash + 1, '/'))
         {
           while (TRUE)
@@ -1933,7 +1850,6 @@ flatpak_context_parse_filesystem (const char             *filesystem_and_mode,
             }
         }
 
-      /* Eliminate trailing "/." or "/". */
       while (TRUE)
         {
           slash = strrchr (filesystem, '/');
@@ -2030,14 +1946,12 @@ flatpak_context_merge (FlatpakContext *context,
   while (g_hash_table_iter_next (&iter, &key, &value))
     g_hash_table_insert (context->persistent, g_strdup (key), value);
 
-  /* We first handle host:reset, as it overrides all other keys from the parent */
   if (g_hash_table_lookup_extended (other->filesystems, "host-reset", NULL, &value))
     {
       g_warn_if_fail (GPOINTER_TO_INT (value) == FLATPAK_FILESYSTEM_MODE_NONE);
       g_hash_table_remove_all (context->filesystems);
     }
 
-  /* Then set the new ones, which includes propagating host:reset. */
   g_hash_table_iter_init (&iter, other->filesystems);
   while (g_hash_table_iter_next (&iter, &key, &value))
     g_hash_table_insert (context->filesystems, g_strdup (key), value);
@@ -2882,7 +2796,6 @@ flatpak_context_load_metadata (FlatpakContext *context,
             {
               if (g_error_matches (local_error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA))
                 {
-                  /* Invalid characters, so just hard-fail. */
                   g_propagate_error (error, g_steal_pointer (&local_error));
                   return FALSE;
                 }
@@ -3185,8 +3098,6 @@ flatpak_context_save_metadata (FlatpakContext *context,
     {
       g_autoptr(GPtrArray) array = g_ptr_array_new_with_free_func (g_free);
 
-      /* Serialize host-reset first, because order can matter in
-       * corner cases. */
       if (g_hash_table_lookup_extended (context->filesystems, "host-reset",
                                         NULL, &value))
         {
@@ -3203,7 +3114,6 @@ flatpak_context_save_metadata (FlatpakContext *context,
           if (flatten && mode == FLATPAK_FILESYSTEM_MODE_NONE)
             continue;
 
-          /* We already did this */
           if (g_str_equal (key, "host-reset"))
             continue;
 
@@ -3282,7 +3192,6 @@ flatpak_context_save_metadata (FlatpakContext *context,
                              (char *) key, flatpak_policy_to_string (policy));
     }
 
-  /* Elements are borrowed from context->env_vars */
   unset_env = g_ptr_array_new ();
 
   g_key_file_remove_group (metakey, FLATPAK_METADATA_GROUP_ENVIRONMENT, NULL);
@@ -3424,11 +3333,9 @@ adds_filesystem_access (GHashTable *old, GHashTable *new)
       FlatpakFilesystemMode new_mode = GPOINTER_TO_INT (_new_mode);
       FlatpakFilesystemMode old_mode = GPOINTER_TO_INT (g_hash_table_lookup (old, location));
 
-      /* Allow more limited access to the same thing */
       if (new_mode <= old_mode)
         continue;
 
-      /* Allow more limited access if we used to have access to everything */
      if (new_mode <= old_host_mode)
         continue;
 
@@ -3450,7 +3357,6 @@ adds_usb_device (FlatpakContext *old, FlatpakContext *new)
   GHashTableIter iter;
   gpointer value;
 
-  /* Does it add new devices to the allowlist? */
   g_hash_table_iter_init (&iter, new->enumerable_usb_devices);
   while (g_hash_table_iter_next (&iter, &value, NULL))
     {
@@ -3458,7 +3364,6 @@ adds_usb_device (FlatpakContext *old, FlatpakContext *new)
         return TRUE;
     }
 
-  /* Does it remove devices from the blocklist? */
   g_hash_table_iter_init (&iter, old->hidden_usb_devices);
   while (g_hash_table_iter_next (&iter, &value, NULL))
     {
@@ -3484,8 +3389,6 @@ flatpak_context_adds_permissions (FlatpakContext *old,
   flatpak_permissions_set_allowed (old_features_permissions, "per-app-dev-shm");
 
   old_socket_permissions = flatpak_permissions_dup (old->socket_permissions);
-  /* If we used to allow X11, also allow new fallback X11,
-     as that is actually less permissions */
   if (flatpak_permissions_allows_unconditionally (old_socket_permissions, "x11"))
     flatpak_permissions_set_allowed (old_socket_permissions, "fallback-x11");
 
@@ -3600,8 +3503,6 @@ flatpak_context_to_args (FlatpakContext *context,
       g_ptr_array_add (args, g_strdup_printf ("--system-%s=%s", option, name));
     }
 
-  /* Serialize host-reset first, because order can matter in
-   * corner cases. */
   if (g_hash_table_lookup_extended (context->filesystems, "host-reset",
                                     NULL, &value))
     {
@@ -3615,7 +3516,6 @@ flatpak_context_to_args (FlatpakContext *context,
       g_autofree char *fs = NULL;
       FlatpakFilesystemMode mode = GPOINTER_TO_INT (value);
 
-      /* We already did this */
       if (g_str_equal (key, "host-reset"))
         continue;
 
@@ -3721,9 +3621,6 @@ flatpak_context_reset_permissions (FlatpakContext *context)
 void
 flatpak_context_make_sandboxed (FlatpakContext *context)
 {
-  /* We drop almost everything from the app permission, except
-   * multiarch which is inherited, to make sure app code keeps
-   * running. */
   g_autoptr(FlatpakPermission) multiarch =
     flatpak_permission_dup (g_hash_table_lookup (context->features_permissions,
                                                  "multiarch"));
@@ -3786,8 +3683,6 @@ log_cannot_export_error (FlatpakFilesystemMode  mode,
    * happens to exist. */
   if (g_error_matches (error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND))
     level = G_LOG_LEVEL_INFO;
-  /* Some callers specifically suppress warnings for particular errors
-   * by setting this code. */
   else if (g_error_matches (error, G_IO_ERROR, G_IO_ERROR_FAILED_HANDLED))
     level = G_LOG_LEVEL_INFO;
 
@@ -3836,7 +3731,6 @@ flatpak_context_export (FlatpakContext *context,
       g_info ("Allowing host-fs access");
       home_access = TRUE;
 
-      /* Bind mount most dirs in / into the new root */
       dir = opendir ("/");
       if (dir != NULL)
         {
@@ -3935,7 +3829,7 @@ flatpak_context_export (FlatpakContext *context,
             }
 
           if (path == NULL)
-            continue; /* Unconfigured, ignore */
+            continue;
 
           canonical_path = flatpak_canonicalize_filename (path);
           canonical_home = flatpak_canonicalize_filename (g_get_home_dir ());
@@ -4012,7 +3906,6 @@ flatpak_context_export (FlatpakContext *context,
     {
       g_autoptr(GFile) apps_dir = g_file_get_parent (app_id_dir);
       int i;
-      /* Hide the .var/app dir by default (unless explicitly made visible) */
       if (!flatpak_exports_add_path_tmpfs (exports,
                                            flatpak_file_get_path_cached (apps_dir),
                                            &local_error))
@@ -4023,7 +3916,6 @@ flatpak_context_export (FlatpakContext *context,
           g_clear_error (&local_error);
         }
 
-      /* But let the app write to the per-app dir in it */
       if (!flatpak_exports_add_path_expose (exports, FLATPAK_FILESYSTEM_MODE_READ_WRITE,
                                             flatpak_file_get_path_cached (app_id_dir),
                                             &local_error))
@@ -4123,7 +4015,6 @@ flatpak_context_get_exports_full (FlatpakContext *context,
       g_autoptr(GFile) user_flatpak_dir = NULL;
       g_autoptr(GError) local_error = NULL;
 
-      /* Hide the flatpak dir by default (unless explicitly made visible) */
       user_flatpak_dir = flatpak_get_user_base_dir_location ();
       if (!flatpak_exports_add_path_tmpfs (exports,
                                            flatpak_file_get_path_cached (user_flatpak_dir),
@@ -4135,7 +4026,6 @@ flatpak_context_get_exports_full (FlatpakContext *context,
           g_clear_error (&local_error);
         }
 
-      /* Ensure we always have a homedir */
       if (!flatpak_exports_add_path_dir (exports, g_get_home_dir (), &local_error))
         {
           g_warning (_("Unable to provide a temporary home directory in the sandbox: %s"),
@@ -4208,7 +4098,6 @@ mkdir_p_open_nofollow_at (int          base_fd,
 
   if (strcmp (subdir_dirname, ".") == 0)
     {
-      /* It is ok to open basedir with follow=true */
       if (!glnx_opendirat (base_fd, basedir, TRUE, &parent_fd, error))
         return FALSE;
     }
@@ -4279,8 +4168,6 @@ flatpak_context_append_bwrap_filesystem (FlatpakContext  *context,
 
   if (!home_access)
     {
-      /* Enable persistent mapping only if no access to real home dir */
-
       g_hash_table_iter_init (&iter, context->persistent);
       while (g_hash_table_iter_next (&iter, &key, NULL))
         {
@@ -4331,8 +4218,6 @@ flatpak_context_append_bwrap_filesystem (FlatpakContext  *context,
       flatpak_bwrap_add_runtime_dir_member (bwrap, "app");
     }
 
-  /* This actually outputs the args for the hide/expose operations
-   * in the exports */
   flatpak_exports_append_bwrap_args (exports, bwrap);
 
   /* Special case subdirectories of the cache, config and data xdg

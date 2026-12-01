@@ -32,7 +32,6 @@ flatpak_run_cups_check_server_is_socket (const char *server)
   return FALSE;
 }
 
-/* Try to find a default server from a cups configuration file */
 static char *
 flatpak_run_get_cups_server_name_config (const char *path)
 {
@@ -105,7 +104,6 @@ flatpak_run_get_cups_server_name (void)
   if (cups_server && flatpak_run_cups_check_server_is_socket (cups_server))
     return g_steal_pointer (&cups_server);
 
-  // Fallback to default socket
   return g_strdup ("/var/run/cups/cups.sock");
 }
 

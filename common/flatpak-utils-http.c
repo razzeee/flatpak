@@ -79,8 +79,6 @@ typedef struct
   gboolean               done;
   GError                *error;
 
-  /* Input args */
-
   FlatpakHTTPFlags       flags;
   const char            *auth;
   const char            *token;
@@ -102,14 +100,10 @@ typedef struct
   char                  *hdr_expires;
   char                  *hdr_content_encoding;
 
-  /* Data destination */
-
-  GOutputStream         *out; /*or */
-  GString               *content; /* or */
+  GOutputStream         *out;
+  GString               *content;
   GLnxTmpfile           *out_tmpfile;
   int                    out_tmpfile_parent_dfd;
-
-  /* Used during operation */
 
   char                   buffer[16 * 1024];
   guint64                last_progress_time;
@@ -129,7 +123,6 @@ clear_load_uri_data_headers (LoadUriData *data)
   g_clear_pointer (&data->hdr_content_encoding, g_free);
 }
 
-/* Reset between requests retries */
 static void
 reset_load_uri_data (LoadUriData *data)
 {
@@ -147,12 +140,10 @@ reset_load_uri_data (LoadUriData *data)
       g_clear_pointer (&data->out, g_object_unref);
     }
 
-  /* Reset the progress */
   if (data->progress)
     data->progress (0, data->user_data);
 }
 
-/* Free allocated data at end of full repeated download */
 static void
 clear_load_uri_data (LoadUriData *data)
 {
@@ -181,29 +172,29 @@ check_http_status (guint status_code,
 
   switch (status_code)
     {
-    case 304: /* Not Modified */
+    case 304:
       domain = FLATPAK_HTTP_ERROR;
       code = FLATPAK_HTTP_ERROR_NOT_CHANGED;
       break;
 
-    case 401: /* Unauthorized */
+    case 401:
       domain = FLATPAK_HTTP_ERROR;
       code = FLATPAK_HTTP_ERROR_UNAUTHORIZED;
       break;
 
-    case 403: /* Forbidden */
-    case 404: /* Not found */
-    case 410: /* Gone */
+    case 403:
+    case 404:
+    case 410:
       domain = G_IO_ERROR;
       code = G_IO_ERROR_NOT_FOUND;
       break;
 
-    case 408: /* Request Timeout */
+    case 408:
       domain = G_IO_ERROR;
       code = G_IO_ERROR_TIMED_OUT;
       break;
 
-    case 500: /* Internal Server Error */
+    case 500:
       /* The server did return something, but it was useless to us, so that’s basically equivalent to not returning */
       domain = G_IO_ERROR;
       code = G_IO_ERROR_HOST_UNREACHABLE;
@@ -411,7 +402,7 @@ check_header(char **value_out,
   while (realsize > 0 && g_ascii_isspace (buffer[realsize-1]))
     realsize--;
 
-  g_free (*value_out); /* Use the last header */
+  g_free (*value_out);
   *value_out = g_strndup (buffer, realsize);
 }
 
@@ -446,7 +437,6 @@ _write_cb (void *content_data,
   LoadUriData *data = (LoadUriData *)userp;
   gsize n_written = 0;
 
-  /* If first write to tmpfile, initiate if needed */
   if (data->content == NULL && data->out == NULL &&
       data->out_tmpfile != NULL)
     {
@@ -474,7 +464,6 @@ _write_cb (void *content_data,
         }
     }
 
-  /* Check for cancellation */
   if (g_cancellable_is_cancelled (data->cancellable))
     return 0; /* Returning 0 (short read) makes curl abort the transfer */
 
@@ -585,7 +574,6 @@ set_error_from_curl (GError        **error,
   switch (res)
     {
     case CURLE_WRITE_ERROR:
-      /* Check if this was due to cancellation */
       if (g_cancellable_is_cancelled (cancellable))
         code = G_IO_ERROR_CANCELLED;
       else
@@ -698,13 +686,12 @@ flatpak_download_http_uri_once (FlatpakHttpSession    *session,
 
   res = curl_easy_perform (session->curl);
 
-  curl_easy_setopt (session->curl, CURLOPT_HTTPHEADER, NULL); /* Don't point to freed list */
+  curl_easy_setopt (session->curl, CURLOPT_HTTPHEADER, NULL);
 
   if (res != CURLE_OK)
     {
       set_error_from_curl (error, uri, res, data->cancellable);
 
-      /* Make sure we clear the tmpfile stream we possible created during the request */
       if (data->out_tmpfile && data->out)
         g_clear_pointer (&data->out, g_object_unref);
 
@@ -713,7 +700,6 @@ flatpak_download_http_uri_once (FlatpakHttpSession    *session,
 
   if (data->out_tmpfile && data->out)
     {
-      /* Flush the writes */
       if (!g_output_stream_close (data->out, data->cancellable, error))
         return FALSE;
 
@@ -754,7 +740,6 @@ flatpak_http_should_retry_request (const GError *error,
   if (error == NULL || n_retries_remaining == 0)
     return FALSE;
 
-  /* Return TRUE for transient errors. */
   if (g_error_matches (error, G_IO_ERROR, G_IO_ERROR_TIMED_OUT) ||
       g_error_matches (error, G_IO_ERROR, G_IO_ERROR_HOST_NOT_FOUND) ||
       g_error_matches (error, G_IO_ERROR, G_IO_ERROR_HOST_UNREACHABLE) ||
@@ -792,7 +777,6 @@ flatpak_load_uri_full (FlatpakHttpSession    *http_session,
   g_autoptr(GMainContextPopDefault) main_context = NULL;
   gboolean success = FALSE;
 
-  /* Ensure we handle file: uris the same independent of backend */
   if (g_ascii_strncasecmp (uri, "file:", 5) == 0)
     {
       g_autoptr(GFile) file = g_file_new_for_uri (uri);
@@ -1313,7 +1297,6 @@ flatpak_cache_http_uri (FlatpakHttpSession    *http_session,
     }
   while (flatpak_http_should_retry_request (local_error, n_retries_remaining--));
 
-  /* Update the cache data on success or cache-valid */
   if (success || g_error_matches (local_error, FLATPAK_HTTP_ERROR, FLATPAK_HTTP_ERROR_NOT_CHANGED))
     {
       set_cache_http_data_from_headers (cache_data, &data);

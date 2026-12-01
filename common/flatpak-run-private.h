@@ -139,4 +139,4 @@ FlatpakContextDevices flatpak_run_compute_allowed_devices (FlatpakContext *conte
 FlatpakContextSockets flatpak_run_compute_allowed_sockets (FlatpakContext *context);
 FlatpakContextFeatures flatpak_run_compute_allowed_features (FlatpakContext *context);
 
-#endif /* __FLATPAK_RUN_H__ */
+#endif

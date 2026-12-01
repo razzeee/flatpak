@@ -332,7 +332,7 @@ flatpak_table_printer_finish_row (FlatpakTablePrinter *printer)
   int row_nr = flatpak_table_printer_get_current_row (printer);
 
   if (printer->current->len == 0)
-    return; /* Ignore empty rows */
+    return;
 
   printer->n_columns = MAX (printer->n_columns, printer->current->len);
   row = g_new0 (Row, 1);
@@ -344,12 +344,6 @@ flatpak_table_printer_finish_row (FlatpakTablePrinter *printer)
   printer->current = g_ptr_array_new_with_free_func (free_cell);
 }
 
-/* Return how many terminal rows we produced (with wrapping to columns)
- * while skipping 'skip' many of them. 'skip' is updated to reflect
- * how many we skipped.
- *
- * The output is written to `out`, or printed if NULL.
- */
 static int
 print_row (GString *row_s, gboolean bold, int *skip, int columns, GString *out)
 {
@@ -508,10 +502,6 @@ print_full (FlatpakTablePrinter *printer,
         }
     }
 
-  /* Decimal-aligned cells are laid out as lwidths[i] characters before the
-   * decimal point and rwidths[i] after it, which can need more room than
-   * the widest cell on its own.
-   */
   for (i = 0; i < printer->n_columns; i++)
     widths[i] = MAX (widths[i], lwidths[i] + rwidths[i]);
 
@@ -551,10 +541,6 @@ print_full (FlatpakTablePrinter *printer,
           int shrinkable = 0;
           int leftover = shortfall;
 
-          /* We're distributing the shortfall so that wider columns
-           * shrink proportionally more than narrower ones, while
-           * avoiding to ellipsize the titles.
-           */
           for (i = 0; i < printer->columns->len && i < printer->n_columns; i++)
             {
               TableColumn *col = g_ptr_array_index (printer->columns, i);
@@ -878,7 +864,6 @@ flatpak_table_printer_append_cell_with_comma_unique (FlatpakTablePrinter *printe
   cell = (Cell *) g_ptr_array_index (row->cells, c);
   g_assert (cell);
 
-  /* Look for existing text in comma separated text */
   if (cell->text != NULL && *text != 0)
     {
       gsize len = strlen (text);
@@ -889,9 +874,8 @@ flatpak_table_printer_append_cell_with_comma_unique (FlatpakTablePrinter *printe
 
           if ((pos == 0 || cell->text[pos - 1] == ',') &&
               (match[len] == 0 || match[len] == ','))
-            return; /* Already in string, do nothing */
+            return;
 
-          /* Look for next match */
           match = match + len;
         }
     }
@@ -934,7 +918,6 @@ flatpak_table_printer_set_column_ellipsize (FlatpakTablePrinter *printer,
   col->ellipsize = mode;
 }
 
-/* Specifies that the column should be skipped if all values are the same */
 void
 flatpak_table_printer_set_column_skip_unique (FlatpakTablePrinter *printer,
                                               int                  column,

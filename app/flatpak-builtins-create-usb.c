@@ -92,10 +92,6 @@ get_flatpak_subpaths_from_deploy_subpaths (const char * const *subpaths)
   return (char **) g_ptr_array_free (g_steal_pointer (&resolved_subpaths), FALSE);
 }
 
-/* Add related refs specified in the metadata of @ref to @all_refs, also
- * updating @all_collection_ids with any new collection IDs. A warning will be
- * printed for related refs that are not installed, and they won't be added to
- * the list. */
 static gboolean
 add_related (GHashTable        *all_refs,
              GHashTable        *all_collection_ids,
@@ -203,8 +199,6 @@ add_related (GHashTable        *all_refs,
   return TRUE;
 }
 
-/* Add the runtime and its related refs to @all_refs, also updating
- * @all_collection_ids with any new collection IDs */
 static gboolean
 add_runtime (GHashTable        *all_refs,
              GHashTable        *all_collection_ids,
@@ -303,9 +297,6 @@ ostree_create_usb (GOptionContext *context,
   g_auto(GLnxConsoleRef) console = { 0, };
   guint num_refs = 0;
 
-  /* Open the destination repository on the USB stick or create it if it doesn’t exist.
-   * Check it’s below @mount_root_path, and that it’s not the same as the source
-   * repository. */
   const char *dest_repo_path = (opt_destination_repo != NULL) ? opt_destination_repo : ".ostree/repo";
 
   if (!glnx_shutil_mkdir_p_at (mount_root_dfd, dest_repo_path, 0755, cancellable, error))
@@ -389,7 +380,6 @@ ostree_create_usb (GOptionContext *context,
     glnx_console_unlock (&console);
   }
 
-  /* Ensure a summary file is present to make it easier to look up commit checksums. */
   /* FIXME: It should be possible to work without this, but find_remotes_cb() in
    * ostree-repo-pull.c currently assumes a summary file (signed or unsigned) is
    * present. */
@@ -405,8 +395,6 @@ ostree_create_usb (GOptionContext *context,
       if (!glnx_shutil_mkdir_p_at (mount_root_dfd, ".ostree/repos.d", 0755, cancellable, error))
         return FALSE;
 
-      /* Find a unique name for the symlink. If a symlink already targets
-       * @dest_repo_path, use that and don’t create a new one. */
       GLnxDirFdIterator repos_iter;
       gboolean need_symlink = TRUE;
 
@@ -423,9 +411,6 @@ ostree_create_usb (GOptionContext *context,
           if (repo_dent == NULL)
             break;
 
-          /* Does the symlink already point to this repository? (Or is the
-           * repository itself present in repos.d?) We already guarantee that
-           * they’re on the same device. */
           if (repo_dent->d_ino == dest_repo_stbuf.st_ino)
             {
               need_symlink = FALSE;
@@ -434,10 +419,8 @@ ostree_create_usb (GOptionContext *context,
         }
       glnx_dirfd_iterator_clear (&repos_iter);
 
-      /* If we need a symlink, find a unique name for it and create it. */
       if (need_symlink)
         {
-          /* Relative to .ostree/repos.d. */
           g_autofree char *relative_dest_repo_path = g_build_filename ("..", "..", dest_repo_path, NULL);
           guint i;
           const guint max_attempts = 100;
@@ -458,7 +441,6 @@ ostree_create_usb (GOptionContext *context,
         }
     }
 
-  /* Report success to the user. */
   g_autofree char *src_repo_path = g_file_get_path (ostree_repo_get_path (src_repo));
 
   g_print ("Copied %u/%u refs successfully from ‘%s’ to ‘%s’ repository in ‘%s’.\n", num_refs, num_refs,
@@ -492,7 +474,6 @@ flatpak_builtin_create_usb (int argc, char **argv, GCancellable *cancellable, GE
   if (argc < 3)
     return usage_error (context, _("MOUNT-PATH and REF must be specified"), error);
 
-  /* Open the USB stick, which must exist. Allow automounting and following symlinks. */
   const char *mount_root_path = argv[1];
   struct stat mount_root_stbuf;
 
@@ -517,12 +498,8 @@ flatpak_builtin_create_usb (int argc, char **argv, GCancellable *cancellable, GE
                                     (GDestroyNotify) ostree_collection_ref_free,
                                     (GDestroyNotify) commit_and_subpaths_free);
 
-  /* This maps from each remote name to a set of architectures */
   remote_arch_map = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, (GDestroyNotify) g_strfreev);
 
-  /* This is a mapping from collection IDs to remote names. It is possible
-   * for multiple remotes to have the same collection ID, but in that case
-   * they should be mirrors of each other. */
   all_collection_ids = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, g_free);
 
   for (i = 0; i < n_prefs; i++)
@@ -586,7 +563,6 @@ flatpak_builtin_create_usb (int argc, char **argv, GCancellable *cancellable, GE
       if (dirs_with_ref->len == 0)
         {
           g_assert (first_error != NULL);
-          /* No match anywhere, return the first NOT_INSTALLED error */
           g_propagate_error (error, g_steal_pointer (&first_error));
           return FALSE;
         }
@@ -655,7 +631,6 @@ flatpak_builtin_create_usb (int argc, char **argv, GCancellable *cancellable, GE
           g_hash_table_replace (remote_arch_map, g_strdup (remote), g_ptr_array_free (arches_array, FALSE));
         }
 
-      /* Add the main ref */
       {
         g_autoptr(GBytes) deploy_data = NULL;
         g_autoptr(GVariant) extra_data_sources = NULL;
@@ -688,7 +663,6 @@ flatpak_builtin_create_usb (int argc, char **argv, GCancellable *cancellable, GE
         g_hash_table_insert (all_refs, g_steal_pointer (&collection_ref), c_s);
       }
 
-      /* Add dependencies and related refs */
       if (!(installed_ref_kind & FLATPAK_KINDS_RUNTIME) &&
           !add_runtime (all_refs, all_collection_ids, installed_ref, dir, cancellable, error))
         return FALSE;
@@ -699,7 +673,6 @@ flatpak_builtin_create_usb (int argc, char **argv, GCancellable *cancellable, GE
   g_assert (dir);
   src_repo = flatpak_dir_get_repo (dir);
 
-  /* Add ostree-metadata and appstream refs for each collection ID */
   GLNX_HASH_TABLE_FOREACH_KV (all_collection_ids, const char *, collection_id, const char *, remote_name)
   {
     g_autoptr(OstreeCollectionRef) metadata_collection_ref = NULL;
@@ -713,8 +686,6 @@ flatpak_builtin_create_usb (int argc, char **argv, GCancellable *cancellable, GE
     g_autofree char *appstream2_ref = NULL;
     const char **remote_arches;
 
-    /* Try to update the repo metadata by creating a FlatpakRemoteState object,
-     * but don't fail on error because we want this to work offline. */
     state = flatpak_dir_get_remote_state_optional (dir, remote_name, FALSE, cancellable, &local_error);
     if (state == NULL)
       {
@@ -723,7 +694,6 @@ flatpak_builtin_create_usb (int argc, char **argv, GCancellable *cancellable, GE
         g_clear_error (&local_error);
       }
 
-    /* Add the ostree-metadata ref to the list if available */
     metadata_collection_ref = ostree_collection_ref_new (collection_id, OSTREE_REPO_METADATA_REF);
     if (ostree_repo_resolve_collection_ref (src_repo, metadata_collection_ref, FALSE,
                                             OSTREE_REPO_RESOLVE_REV_EXT_NONE,
@@ -731,7 +701,6 @@ flatpak_builtin_create_usb (int argc, char **argv, GCancellable *cancellable, GE
       g_hash_table_insert (all_refs, g_steal_pointer (&metadata_collection_ref),
                            commit_and_subpaths_new (NULL, NULL));
 
-    /* Add whatever appstream data is available for each arch */
     remote_arches = g_hash_table_lookup (remote_arch_map, remote_name);
     for (const char **iter = remote_arches; iter != NULL && *iter != NULL; ++iter)
       {
@@ -766,7 +735,6 @@ flatpak_builtin_create_usb (int argc, char **argv, GCancellable *cancellable, GE
                                  commit_and_subpaths_new (commit, NULL));
           }
 
-        /* Copy the appstream2 data if it exists. */
         appstream2_refspec = g_strdup_printf ("%s:appstream2/%s", remote_name, current_arch);
         appstream2_ref = g_strdup_printf ("appstream2/%s", current_arch);
         appstream2_collection_ref = ostree_collection_ref_new (collection_id, appstream2_ref);
@@ -844,7 +812,7 @@ flatpak_complete_create_usb (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* MOUNT-PATH */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
       flatpak_complete_options (completion, user_entries);
@@ -853,7 +821,7 @@ flatpak_complete_create_usb (FlatpakCompletion *completion)
 
       break;
 
-    default: /* REF */
+    default:
       for (i = 0; i < dirs->len; i++)
         {
           FlatpakDir *dir = g_ptr_array_index (dirs, i);

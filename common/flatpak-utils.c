@@ -201,18 +201,14 @@ flatpak_has_path_prefix (const char *str,
 {
   while (TRUE)
     {
-      /* Skip consecutive slashes to reach next path
-         element */
       while (*str == '/')
         str++;
       while (*prefix == '/')
         prefix++;
 
-      /* No more prefix path elements? Done! */
       if (*prefix == 0)
         return TRUE;
 
-      /* Compare path element */
       while (*prefix != 0 && *prefix != '/')
         {
           if (*str != *prefix)
@@ -221,8 +217,6 @@ flatpak_has_path_prefix (const char *str,
           prefix++;
         }
 
-      /* Matched prefix path element,
-         must be entire str path element */
       if (*str != '/' && *str != 0)
         return FALSE;
     }
@@ -263,7 +257,6 @@ flatpak_path_match_prefix (const char *pattern,
           while (c == '*')
             c = *++pattern;
 
-          /* special case * at end */
           if (c == 0)
             {
               tmp = strchr (string, '/');
@@ -297,7 +290,7 @@ flatpak_path_match_prefix (const char *pattern,
           break;
         }
     }
-  return NULL; /* Should not be reached */
+  return NULL;
 }
 
 static const char *
@@ -316,13 +309,9 @@ flatpak_get_kernel_arch (void)
       return arch;
     }
 
-  /* By default, just pass on machine, good enough for most arches */
   arch = buf.machine;
 
-  /* Override for some arches */
-
   m = buf.machine;
-  /* i?86 */
   if (strlen (m) == 4 && m[0] == 'i' && m[2] == '8'  && m[3] == '6')
     {
       arch = "i386";
@@ -413,7 +402,6 @@ flatpak_get_compat_arch (const char *kernel_arch)
 {
   int i;
 
-  /* Also add all other arches that are compatible with the kernel arch */
   for (i = 0; i < G_N_ELEMENTS (compat_arches); i++)
     {
       if (strcmp (compat_arches[i].kernel_arch, kernel_arch) == 0)
@@ -428,7 +416,6 @@ flatpak_get_compat_arch_reverse (const char *compat_arch)
 {
   int i;
 
-  /* Also add all other arches that are compatible with the kernel arch */
   for (i = 0; i < G_N_ELEMENTS (compat_arches); i++)
     {
       if (strcmp (compat_arches[i].compat_arch, compat_arch) == 0)
@@ -438,7 +425,6 @@ flatpak_get_compat_arch_reverse (const char *compat_arch)
   return NULL;
 }
 
-/* Get all compatible arches for this host in order of priority */
 const char **
 flatpak_get_arches (void)
 {
@@ -452,8 +438,6 @@ flatpak_get_arches (void)
       const char *compat_arch;
       GPtrArray *array = g_ptr_array_new ();
 
-      /* This is the userspace arch, i.e. the one flatpak itself was
-         build for. It's always first. */
       g_ptr_array_add (array, (char *) main_arch);
 
       compat_arch = flatpak_get_compat_arch (kernel_arch);
@@ -535,7 +519,6 @@ flatpak_get_gl_drivers (void)
                                    &nvidia_version, NULL, NULL))
             {
               g_strstrip (nvidia_version);
-              /* Convert dots to dashes */
               while ((dot = strchr (nvidia_version, '.')) != NULL)
                 *dot = '-';
               g_ptr_array_add (array, g_strconcat ("nvidia-", nvidia_version, NULL));
@@ -731,7 +714,6 @@ flatpak_filter_glob_to_regexp (const char  *glob,
         g_string_append (regexp, "(app|runtime)/");
     }
 
-  /* We really need an id part, the rest is optional */
   if (*glob == 0)
     {
       flatpak_fail_error (error, FLATPAK_ERROR_INVALID_DATA, _("Empty glob"));
@@ -813,13 +795,11 @@ flatpak_parse_filters (const char *data,
       char *line = lines[i];
       char *comment, *command;
 
-      /* Ignore shell-style comments */
       comment = strchr (line, '#');
       if (comment != NULL)
         *comment = 0;
 
       command = line_get_word (&line);
-      /* Ignore empty lines */
       if (command == NULL)
         continue;
 
@@ -895,13 +875,13 @@ flatpak_filters_allow_ref (GRegex *allow_refs,
                            const char *ref)
 {
   if (deny_refs == NULL)
-    return TRUE; /* All refs are allowed by default */
+    return TRUE;
 
   if (!g_regex_match (deny_refs, ref, G_REGEX_MATCH_ANCHORED, NULL))
-    return TRUE; /* Not denied */
+    return TRUE;
 
   if (allow_refs &&  g_regex_match (allow_refs, ref, G_REGEX_MATCH_ANCHORED, NULL))
-    return TRUE; /* Explicitly allowed */
+    return TRUE;
 
   return FALSE;
 }
@@ -1016,22 +996,15 @@ flatpak_switch_symlink_and_remove (int         dir_fd,
       g_autofree char *tmp_name = NULL;
       glnx_autofd int fd = -1;
 
-      /* Try to atomically create the symlink */
       if (TEMP_FAILURE_RETRY (symlinkat (target, dir_fd, symlink_name)) == 0)
         return TRUE;
 
       if (errno != EEXIST)
         {
-          /* Unexpected failure, bail */
           glnx_set_error_from_errno (error);
           return FALSE;
         }
 
-      /* The symlink existed, move it to a temporary name atomically,
-       * and remove its target if that succeeded.
-       * This generated filename doesn't need to be securely unique:
-       * we're only protecting against accidental collisions if two
-       * processes try to regenerate ld.so.cache at the same time. */
       tmp_name = g_strdup_printf (".switched-symlink-%08X", g_random_int ());
 
       fd = openat (dir_fd, tmp_name,
@@ -1049,14 +1022,12 @@ flatpak_switch_symlink_and_remove (int         dir_fd,
       if (TEMP_FAILURE_RETRY (renameat (dir_fd, symlink_name,
                                         dir_fd, tmp_name)) == 0)
         {
-          /* The move succeeded, now we can remove the old target */
           g_autofree char *old_target = NULL;
 
           old_target = glnx_readlinkat_malloc (dir_fd, tmp_name, NULL, error);
           if (old_target == NULL)
             return FALSE;
 
-          /* Don't remove old file if it's the same as the new one */
           if (strcmp (old_target, target) != 0)
             {
               if (flatpak_str_is_alphanumeric (old_target))
@@ -1074,7 +1045,6 @@ flatpak_switch_symlink_and_remove (int         dir_fd,
 
       unlinkat (dir_fd, tmp_name, 0);
 
-      /* An old target was removed, try again */
     }
 
   return flatpak_fail (error, "flatpak_switch_symlink_and_remove looped too many times");
@@ -1319,10 +1289,6 @@ _flatpak_canonicalize_permissions (int         parent_dfd,
   struct stat stbuf;
   gboolean res = TRUE;
 
-  /* Note, in order to not leave non-canonical things around in case
-   * of error, this continues after errors, but returns the first
-   * error. */
-
   if (TEMP_FAILURE_RETRY (fstatat (parent_dfd, rel_path, &stbuf, AT_SYMLINK_NOFOLLOW)) != 0)
     {
       glnx_set_error_from_errno (error);
@@ -1337,7 +1303,6 @@ _flatpak_canonicalize_permissions (int         parent_dfd,
           return FALSE;
         }
 
-      /* Re-read st_mode for new owner */
       if (TEMP_FAILURE_RETRY (fstatat (parent_dfd, rel_path, &stbuf, AT_SYMLINK_NOFOLLOW)) != 0)
         {
           glnx_set_error_from_errno (error);
@@ -1349,9 +1314,6 @@ _flatpak_canonicalize_permissions (int         parent_dfd,
     {
       g_auto(GLnxDirFdIterator) dfd_iter = { 0, };
 
-      /* For the toplevel we set to 0700 so we can modify it, but not
-         expose any non-canonical files to any other user, then we set
-         it to 0755 afterwards. */
       if (fchmodat (parent_dfd, rel_path, toplevel ? 0700 : 0755, 0) != 0)
         {
           glnx_set_error_from_errno (error);
@@ -1367,7 +1329,6 @@ _flatpak_canonicalize_permissions (int         parent_dfd,
 
               if (!glnx_dirfd_iterator_next_dent (&dfd_iter, &dent, NULL, error))
                 {
-                  /* Can't continue iteration, fail closed */
                   error = NULL;
                   res = FALSE;
                   break;
@@ -1375,7 +1336,6 @@ _flatpak_canonicalize_permissions (int         parent_dfd,
 
               if (dent == NULL)
                 {
-                  /* End of iteration, not an error */
                   break;
                 }
 
@@ -1388,7 +1348,6 @@ _flatpak_canonicalize_permissions (int         parent_dfd,
         }
       else
         {
-          /* Can't open for iteration, fail closed */
           error = NULL;
           res = FALSE;
         }
@@ -1412,10 +1371,9 @@ _flatpak_canonicalize_permissions (int         parent_dfd,
     {
       mode_t mode;
 
-      /* If use can execute, make executable by all */
       if (stbuf.st_mode & S_IXUSR)
         mode = 0755;
-      else /* otherwise executable by none */
+      else
         mode = 0644;
 
       if (fchmodat (parent_dfd, rel_path, mode, 0) != 0)
@@ -1430,7 +1388,6 @@ _flatpak_canonicalize_permissions (int         parent_dfd,
     }
   else
     {
-      /* some weird non-canonical type, lets delete it */
       if (unlinkat (parent_dfd, rel_path, 0) != 0)
         {
           glnx_set_error_from_errno (error);
@@ -1510,7 +1467,7 @@ flatpak_buffer_to_sealed_memfd_or_tmpfile (GLnxTmpfile *tmpf,
   if (len == -1)
     len = strlen (str);
   glnx_autofd int memfd = memfd_create (name, MFD_CLOEXEC | MFD_ALLOW_SEALING);
-  int fd; /* Unowned */
+  int fd;
   if (memfd != -1)
     {
       fd = memfd;
@@ -1538,7 +1495,6 @@ flatpak_buffer_to_sealed_memfd_or_tmpfile (GLnxTmpfile *tmpf,
       if ((!RUNNING_ON_VALGRIND) &&
           fcntl (memfd, F_ADD_SEALS, F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_WRITE | F_SEAL_SEAL) < 0)
         return glnx_throw_errno_prefix (error, "fcntl(F_ADD_SEALS)");
-      /* The other values can stay default */
       tmpf->fd = g_steal_fd (&memfd);
       tmpf->initialized = TRUE;
     }
@@ -1557,7 +1513,6 @@ flatpak_open_in_tmpdir_at (int             tmpdir_fd,
   int i;
   int fd;
 
-  /* 128 attempts seems reasonable... */
   for (i = 0; i < max_attempts; i++)
     {
       glnx_gen_temp_name (tmpl);
@@ -1684,7 +1639,6 @@ flatpak_extension_matches_reason (const char *extension_id,
 
       if (strcmp (reason, "active-gl-driver") == 0)
         {
-          /* handled below */
           const char **gl_drivers = flatpak_get_gl_drivers ();
           size_t j;
 
@@ -1748,7 +1702,6 @@ flatpak_parse_extension_with_tag (const char *extension,
       if (name != NULL)
         *name = g_strndup (extension, tag_chr - extension);
 
-      /* Everything after the @ */
       if (tag != NULL)
         *tag = g_strdup (tag_chr + 1);
 
@@ -1762,8 +1715,6 @@ flatpak_parse_extension_with_tag (const char *extension,
     *tag = NULL;
 }
 
-/* This allocates and locks a subdir of the tmp dir, using an existing
- * one with the same prefix if it is not in use already. */
 gboolean
 flatpak_allocate_tmpdir (int           tmpdir_dfd,
                          const char   *tmpdir_relpath,
@@ -1780,7 +1731,6 @@ flatpak_allocate_tmpdir (int           tmpdir_dfd,
   glnx_autofd int tmpdir_fd = -1;
   g_auto(GLnxDirFdIterator) dfd_iter = { 0, };
 
-  /* Look for existing tmpdir (with same prefix) to reuse */
   if (!glnx_dirfd_iterator_init_at (tmpdir_dfd, tmpdir_relpath ? tmpdir_relpath : ".", FALSE, &dfd_iter, error))
     return FALSE;
 
@@ -1842,7 +1792,6 @@ flatpak_allocate_tmpdir (int           tmpdir_dfd,
        */
       (void) futimens (existing_tmpdir_fd, NULL);
 
-      /* We found an existing tmpdir which we managed to lock */
       tmpdir_name = g_strdup (dent->d_name);
       tmpdir_fd = g_steal_fd (&existing_tmpdir_fd);
       reusing_dir = TRUE;
@@ -1854,7 +1803,6 @@ flatpak_allocate_tmpdir (int           tmpdir_dfd,
       g_autoptr(GError) local_error = NULL;
       g_autofree char *lock_name = NULL;
       g_auto(GLnxTmpDir) new_tmpdir = { 0, };
-      /* No existing tmpdir found, create a new */
 
       if (!glnx_mkdtempat (dfd_iter.fd, tmpdir_name_template, 0755,
                            &new_tmpdir, error))
@@ -1869,7 +1817,7 @@ flatpak_allocate_tmpdir (int           tmpdir_dfd,
         {
           if (g_error_matches (local_error, G_IO_ERROR, G_IO_ERROR_WOULD_BLOCK))
             {
-              glnx_tmpdir_unset (&new_tmpdir); /* Don't delete */
+              glnx_tmpdir_unset (&new_tmpdir);
               continue;
             }
           else
@@ -1881,7 +1829,7 @@ flatpak_allocate_tmpdir (int           tmpdir_dfd,
 
       tmpdir_name = g_strdup (new_tmpdir.path);
       tmpdir_fd = dup (new_tmpdir.fd);
-      glnx_tmpdir_unset (&new_tmpdir); /* Don't delete */
+      glnx_tmpdir_unset (&new_tmpdir);
     }
 
   if (tmpdir_name_out)
@@ -1967,7 +1915,6 @@ string_length_compare_func (gconstpointer a,
   return strlen (*(char * const *) a) - strlen (*(char * const *) b);
 }
 
-/* Sort a string array by decreasing length */
 char **
 flatpak_strv_sort_by_length (const char * const *strv)
 {
@@ -1977,7 +1924,6 @@ flatpak_strv_sort_by_length (const char * const *strv)
   if (strv == NULL)
     return NULL;
 
-  /* Combine both */
   array = g_ptr_array_new ();
 
   for (i = 0; strv[i] != NULL; i++)
@@ -1996,13 +1942,11 @@ flatpak_strv_merge (char   **strv1,
   GPtrArray *array;
   int i;
 
-  /* Maybe either (or both) is unspecified */
   if (strv1 == NULL)
     return g_strdupv (strv2);
   if (strv2 == NULL)
     return g_strdupv (strv1);
 
-  /* Combine both */
   array = g_ptr_array_new ();
 
   for (i = 0; strv1[i] != NULL; i++)
@@ -2021,8 +1965,6 @@ flatpak_strv_merge (char   **strv1,
   return (char **) g_ptr_array_free (array, FALSE);
 }
 
-/* In this NULL means don't care about these paths, while
-   an empty array means match anything */
 char **
 flatpak_subpaths_merge (char **subpaths1,
                         char **subpaths2)
@@ -2114,7 +2056,6 @@ flatpak_check_required_version (const char *ref,
                                            ref, required_version);
             }
 
-          /* Otherwise, keep track of the largest major.minor that is required */
           if ((required_major > max_required_major) ||
               (required_major == max_required_major &&
                required_minor > max_required_minor))
@@ -2190,8 +2131,6 @@ flatpak_levenshtein_distance (const char *s,
   return dist (s, ls, t, lt, 0, 0, d);
 }
 
-/* Convert an app id to a dconf path in the obvious way.
- */
 char *
 flatpak_dconf_path_for_app_id (const char *app_id)
 {
@@ -2273,11 +2212,9 @@ flatpak_dconf_path_is_similar (const char *path1,
   if (path1[i1] != path2[i2])
     return FALSE;
 
-  /* Both strings finished? */
   if (path1[i1] == '\0')
     return TRUE;
 
-  /* Maybe a trailing slash in both strings */
   if (path1[i1] == '/')
     {
       i1++;
@@ -2377,27 +2314,21 @@ flatpak_envp_cmp (const void *p1,
 
   ret = strcmp (*s1, *s2);
 
-  /* If they do not differ at all, then they are equal */
   if (ret == 0)
     return ret;
 
-  /* FOO < FOO=..., and FOO < FOOBAR */
   if ((*s1)[min] == '\0')
     return -1;
 
-  /* FOO=... > FOO, and FOOBAR > FOO */
   if ((*s2)[min] == '\0')
     return 1;
 
-  /* FOO= < FOOBAR */
   if ((*s1)[min] == '=' && (*s2)[min] != '=')
     return -1;
 
-  /* FOOBAR > FOO= */
   if ((*s2)[min] == '=' && (*s1)[min] != '=')
     return 1;
 
-  /* Fall back to plain string comparison */
   return ret;
 }
 
@@ -2573,18 +2504,11 @@ flatpak_validate_path_characters (const char *path,
   return TRUE;
 }
 
-/*
- * Describe the first character of @s in a way that is useful for
- * error messages about invalid strings.
- */
 char *
 flatpak_describe_invalid_first_char (const char *s)
 {
   gunichar c = g_utf8_get_char_validated (s, -1);
 
-  /* If s starts with valid UTF-8 and the character is printable,
-   * represent it as itself, for example:
-   * Branch can't contain "x" */
   if (c > 0 && g_unichar_isprint (c) && !g_unichar_iszerowidth (c))
     {
       char buf[7] = { 0 };
@@ -2593,14 +2517,9 @@ flatpak_describe_invalid_first_char (const char *s)
       return g_strdup (buf);
     }
 
-  /* If s starts with valid UTF-8 but the character is unprintable,
-   * represent it in Unicode codepoint notation, for example:
-   * Branch can't contain "U+000A" */
   if (c != (gunichar) -1 && c != (gunichar) -2)
     return g_strdup_printf ("U+%04X", c);
 
-  /* If it wasn't even valid UTF-8, resort to representing the byte:
-   * Branch can't contain "\xFF" */
   return g_strdup_printf ("\\x%02X", (unsigned char) *s);
 }
 
@@ -2615,8 +2534,6 @@ running_under_sudo_root (void)
 
   /* SUDO_COMMAND could be a value like `/usr/bin/flatpak run foo` */
   split_command = g_strsplit (sudo_command_env, " ", 2);
-  /* Check if sudo was used to run as root instead of non-root users
-   * using -u or -g for example. */
   if (g_str_has_suffix (split_command[0], "flatpak") && geteuid () == 0)
     return TRUE;
 
@@ -2735,7 +2652,6 @@ flatpak_accept_fd_argument (const char  *option_name,
 
   if (fd < 3)
     {
-      /* We don't want to close stdin, stdout or stderr */
       fd = -1;
       return glnx_fd_throw (error,
                             "%s: Cannot use reserved file descriptor 0, 1 or 2",

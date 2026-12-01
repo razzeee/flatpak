@@ -100,7 +100,6 @@ monitor_test (PortalFlatpak *portal, int status_pipe)
       return 1;
     }
 
-  /* Return 0, to indicate we've successfully started monitor */
   write_status (0, status_pipe);
 
   g_print ("Entering main loop waiting for updates\n");
@@ -424,7 +423,6 @@ main (int argc, char *argv[])
     {
       char c;
 
-      /* parent */
       close (pipes[1]);
       if (read (pipes[0], &c, 1) != 1)
         return 1;
@@ -438,7 +436,6 @@ main (int argc, char *argv[])
       close (pipes[0]);
 
       res = run_test (pipes[1], argc > 2 ? argv[2] : "pid.out", test_callback);
-      /* If this returned early we have some setup failure, report it */
       write_status (res, pipes[1]);
       exit (res);
     }

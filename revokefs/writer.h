@@ -82,4 +82,4 @@ typedef struct {
 #define MAX_REQUEST_SIZE REQUEST_SIZE(MAX_DATA_SIZE)
 #define MAX_RESPONSE_SIZE RESPONSE_SIZE(MAX_DATA_SIZE)
 
-#endif /* __REVOKEFS_WRITER_H__ */
+#endif

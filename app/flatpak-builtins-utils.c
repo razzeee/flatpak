@@ -75,15 +75,9 @@ looks_like_branch (const char *branch)
 {
   const char *dot;
 
-  /* In particular, / is not a valid branch char, so
-     this lets us distinguish full or partial refs as
-     non-branches. */
   if (!flatpak_is_valid_branch (branch, -1, NULL))
     return FALSE;
 
-  /* Dots are allowed in branches, but not really used much, while
-     app ids require at least two, so that's a good check to
-     distinguish the two */
   dot = strchr (branch, '.');
   if (dot != NULL)
     {
@@ -265,7 +259,6 @@ open_source_stream (char         **gpg_import,
       g_ptr_array_add (streams, input_stream);
     }
 
-  /* Chain together all the --keyring options as one long stream. */
   source_stream = (GInputStream *) flatpak_chain_input_stream_new (streams);
 
   *out_source_stream = g_steal_pointer (&source_stream);
@@ -609,7 +602,7 @@ flatpak_resolve_matching_remotes (GPtrArray      *remote_dir_pairs,
                                   RemoteDirPair **out_pair,
                                   GError        **error)
 {
-  guint chosen = 0; /* 1 indexed */
+  guint chosen = 0;
 
   g_assert (remote_dir_pairs->len > 0);
 
@@ -644,7 +637,6 @@ flatpak_resolve_matching_remotes (GPtrArray      *remote_dir_pairs,
   return TRUE;
 }
 
-/* Returns: the time in seconds since the file was modified, or %G_MAXUINT64 on error */
 static guint64
 get_file_age (GFile *file)
 {
@@ -944,10 +936,6 @@ column_help (Column *columns)
   return g_string_free (s, FALSE);
 }
 
-/* Returns a filtered list of columns, free with g_free.
- * opt_show_all should correspond to --show-details or be FALSE
- * opt_cols should correspond to --columns
- */
 Column *
 handle_column_args (Column      *all_columns,
                     gboolean     opt_show_all,
@@ -1099,10 +1087,8 @@ component_get_version_latest (AsComponent *component)
 #if AS_CHECK_VERSION(1, 0, 0)
   AsReleaseList *releases = NULL;
 
-  /* load releases without network access, ignoring any errors */
   as_component_load_releases (component, FALSE, NULL);
 
-  /* fetch default releases even if previous loading has failed */
   releases = as_component_get_releases_plain (component);
   if (releases != NULL && as_release_list_len (releases) > 0)
     return as_release_get_version (as_release_list_index (releases, 0));
@@ -1213,7 +1199,6 @@ flatpak_dir_load_appstream_data (FlatpakDir   *self,
 #if AS_CHECK_VERSION(0, 16, 0)
   as_metadata_set_format_style (mdata, AS_FORMAT_STYLE_CATALOG);
 #else
-  /* Deprecated name for the same thing */
   as_metadata_set_format_style (mdata, AS_FORMAT_STYLE_COLLECTION);
 #endif
 #if AS_CHECK_VERSION(0, 14, 0)
@@ -1223,7 +1208,6 @@ flatpak_dir_load_appstream_data (FlatpakDir   *self,
   success = (local_error == NULL);
 #endif
 
-  /* We want to ignore ENOENT error as it is harmless and valid */
   if (local_error != NULL &&
       g_error_matches (local_error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND))
     g_clear_error (&local_error);
@@ -1287,7 +1271,7 @@ skip_escape_sequence (const char *p)
   else if (g_str_has_prefix (p, "\x1b"))
     {
       g_warning ("Unknown Escape sequence");
-      p++; /* avoid looping forever */
+      p++;
     }
   return p;
 }
@@ -1493,12 +1477,10 @@ ensure_remote_state_all_arches (FlatpakDir         *dir,
 
   if (cached)
     {
-      /* First try cached, this will not error on uncached arches */
       if (!flatpak_remote_state_ensure_subsummary_all_arches (state, dir, TRUE, cancellable, error))
         return FALSE;
     }
 
-  /* Then download rest */
   if (!flatpak_remote_state_ensure_subsummary_all_arches (state, dir, FALSE, cancellable, error))
     return FALSE;
 

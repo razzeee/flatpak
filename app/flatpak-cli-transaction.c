@@ -111,7 +111,7 @@ choose_remote_for_ref (FlatpakTransaction *transaction,
                               _("Required runtime for %s (%s) found in remotes:"),
                               pref, runtime_ref);
       chosen = flatpak_number_prompt (TRUE, 0, n_remotes, _("Which do you want to install (0 to abort)?"));
-      chosen -= 1; /* convert from base-1 to base-0 (and -1 to abort) */
+      chosen -= 1;
     }
 
   return chosen;
@@ -167,7 +167,6 @@ install_authenticator (FlatpakTransaction            *old_transaction,
 
   if (dir == NULL)
     {
-      /* This should not happen */
       g_warning ("No dir in install_authenticator");
       return;
     }
@@ -209,7 +208,6 @@ redraw (FlatpakCliTransaction *self)
   int current_col;
   int skip;
 
-  /* We may have resized and thus repositioned the cursor since last redraw */
   flatpak_get_window_size (&self->rows, &self->cols);
   if (flatpak_get_cursor_pos (&current_row, &current_col))
     {
@@ -318,7 +316,6 @@ progress_changed_cb (FlatpakTransactionProgress *progress,
 
   n_full = (bar_length * percent) / 100;
   partial = (((bar_length * percent) % 100) * G_N_ELEMENTS (partial_blocks)) / 100;
-  /* The above should guarantee this: */
   g_assert (partial >= 0);
   g_assert (partial < G_N_ELEMENTS (partial_blocks));
 
@@ -361,7 +358,6 @@ progress_changed_cb (FlatpakTransactionProgress *progress,
           g_autofree char *text = NULL;
           int row;
 
-          // avoid "bytes"
           formatted = transferred < 1000 ? g_format_size (1000) : g_format_size (transferred);
           formatted_max = max < 1000 ? g_format_size (1000) : g_format_size (max);
 
@@ -370,7 +366,7 @@ progress_changed_cb (FlatpakTransactionProgress *progress,
           flatpak_table_printer_set_decimal_cell (cli->printer, row, cli->download_col, text);
         }
       if (!redraw (cli))
-        g_print ("\r%s", str->str); /* redraw failed, just update the progress */
+        g_print ("\r%s", str->str);
       flatpak_pty_set_progress (percent);
     }
   else
@@ -610,7 +606,7 @@ operation_error (FlatpakTransaction            *transaction,
   else
     g_printerr ("%s\n", text);
 
-  return TRUE; /* Continue */
+  return TRUE;
 }
 
 static gboolean
@@ -634,7 +630,6 @@ webflow_start (FlatpakTransaction *transaction,
         return FALSE;
     }
 
-  /* Allow hard overrides with $BROWSER */
   browser = g_getenv ("BROWSER");
   if (browser != NULL)
     {
@@ -699,9 +694,9 @@ basic_auth_start (FlatpakTransaction *transaction,
 
 typedef enum {
   EOL_UNDECIDED,
-  EOL_IGNORE,        /* Don't do anything, we already printed a warning */
-  EOL_NO_REBASE,     /* Choose to not rebase */
-  EOL_REBASE,        /* Choose to rebase */
+  EOL_IGNORE,
+  EOL_NO_REBASE,
+  EOL_REBASE,
 } EolAction;
 
 static void
@@ -733,7 +728,6 @@ print_eol_info_message (FlatpakDir        *dir,
 
       eolr_decomposed = flatpak_decomposed_new_from_ref (rebased_to_ref, NULL);
 
-      /* These are guarantees from FlatpakTransaction */
       g_assert (eolr_decomposed != NULL);
       g_assert (flatpak_decomposed_get_kind (ref) == flatpak_decomposed_get_kind (eolr_decomposed));
 
@@ -791,7 +785,6 @@ check_current_transaction_for_dependent_apps (GPtrArray          *apps,
   ref_op = flatpak_transaction_get_operation_for_ref (transaction, NULL, flatpak_decomposed_get_ref (ref), NULL);
   g_assert (ref_op != NULL);
 
-  /* Get the related ops to find any apps that use @ref as a runtime or extension */
   related_ops = flatpak_transaction_operation_get_related_to_ops (ref_op);
   if (related_ops == NULL)
     return;
@@ -807,11 +800,6 @@ check_current_transaction_for_dependent_apps (GPtrArray          *apps,
       if (flatpak_decomposed_id_is_subref (related_op_decomposed))
         continue;
 
-      /* Recurse in case @ref was a runtime extension. We need to check since a
-       * runtime can have a runtime extension in its related ops in the
-       * extra-data case, so if we recurse unconditionally it could be infinite
-       * recursion.
-       */
       if (flatpak_decomposed_is_runtime (related_op_decomposed))
         {
           GKeyFile *metadata = flatpak_transaction_operation_get_metadata (ref_op);
@@ -838,9 +826,6 @@ find_reverse_dep_apps (FlatpakTransaction *transaction,
   *out_is_extension = flatpak_dir_is_runtime_extension (dir, ref);
   if (*out_is_extension)
     {
-      /* Find apps which are using the ref as an extension directly or as an
-       * extension of their runtime.
-       */
       apps = flatpak_dir_list_app_refs_with_runtime_extension (dir,
                                                                &self->runtime_app_map,
                                                                &self->extension_app_map,
@@ -854,7 +839,6 @@ find_reverse_dep_apps (FlatpakTransaction *transaction,
     }
   else
     {
-      /* Find any apps using the runtime directly */
       apps = flatpak_dir_list_app_refs_with_runtime (dir, &self->runtime_app_map, ref,
                                                      NULL, &local_error);
       if (apps == NULL)
@@ -894,7 +878,7 @@ end_of_lifed_with_rebase (FlatpakTransaction *transaction,
   g_autoptr(FlatpakDir) dir = flatpak_installation_get_dir (installation, NULL);
 
   if (ref == NULL)
-    return FALSE; /* Shouldn't happen, the ref should be valid */
+    return FALSE;
 
   name = flatpak_decomposed_dup_id (ref);
 
@@ -908,7 +892,7 @@ end_of_lifed_with_rebase (FlatpakTransaction *transaction,
 
           if (flatpak_decomposed_id_is_subref_of (ref, eoled_ref))
               {
-                old_action = old_eol_action; /* Do the same */
+                old_action = old_eol_action;
                 break;
               }
         }
@@ -922,7 +906,6 @@ end_of_lifed_with_rebase (FlatpakTransaction *transaction,
         case EOL_IGNORE:
           if (!can_rebase)
             action = EOL_IGNORE;
-          /* Else, ask if we want to rebase */
           break;
         case EOL_REBASE:
         case EOL_NO_REBASE:
@@ -966,7 +949,6 @@ end_of_lifed_with_rebase (FlatpakTransaction *transaction,
 
       if (rebased_to_ref && remote)
         {
-          /* The context for this prompt is in print_eol_info_message() */
           if (self->assume_yes ||
               flatpak_yes_no_prompt (TRUE, _("Replace?")))
             {
@@ -984,7 +966,6 @@ end_of_lifed_with_rebase (FlatpakTransaction *transaction,
       g_info ("%s is end-of-life, using action from parent ref", name);
     }
 
-  /* Cache for later comparison and reuse */
   g_hash_table_insert (self->eol_actions, flatpak_decomposed_ref (ref), GUINT_TO_POINTER (action));
 
   if (action == EOL_REBASE)
@@ -1000,9 +981,9 @@ end_of_lifed_with_rebase (FlatpakTransaction *transaction,
           return FALSE;
         }
 
-      return TRUE; /* skip install/update op of end-of-life ref */
+      return TRUE;
     }
-  else /* IGNORE or NO_REBASE */
+  else
     return FALSE;
 }
 
@@ -1222,7 +1203,6 @@ print_permissions (FlatpakCliTransaction *self,
   if (metadata == NULL)
     return;
 
-  /* Only apps have permissions */
   if (flatpak_ref_get_kind (rref) != FLATPAK_REF_KIND_APP)
     return;
 
@@ -1254,7 +1234,6 @@ print_permissions (FlatpakCliTransaction *self,
   if (tags->len > 0)
     g_ptr_array_add (permissions, g_strdup_printf ("tags [%d]", j++));
 
-  /* Early exit if no (or no new) permissions */
   if (permissions->len == 0)
     return;
 
@@ -1272,7 +1251,6 @@ print_permissions (FlatpakCliTransaction *self,
   for (i = 0; i < permissions->len; i++)
     max_permission_width = MAX (max_permission_width, strlen (g_ptr_array_index (permissions, i)));
 
-  /* At least 4 columns, but more if we're guaranteed to fit */
   n_permission_cols =  MAX (4, cols / (max_permission_width + 4));
 
   printer = flatpak_table_printer_new ();
@@ -1351,7 +1329,6 @@ transaction_ready_pre_auth (FlatpakTransaction *transaction)
   FlatpakTablePrinter *printer;
   const char *op_shorthand[] = { "i", "u", "i", "r", "i" };
 
-  /* These caches may no longer be valid once the transaction runs */
   g_clear_pointer (&self->runtime_app_map, g_hash_table_unref);
   g_clear_pointer (&self->extension_app_map, g_hash_table_unref);
 
@@ -1384,7 +1361,6 @@ transaction_ready_pre_auth (FlatpakTransaction *transaction)
         }
     }
 
-  /* first, show permissions */
   for (l = ops; l != NULL; l = l->next)
     {
       FlatpakTransactionOperation *op = l->data;
@@ -1551,7 +1527,6 @@ transaction_ready (FlatpakTransaction *transaction)
 
   if (self->did_interaction)
     {
-      /* We did some interaction since ready_pre_auth which messes up the formatting, so re-print table */
       flatpak_table_printer_print_full (printer, 0, self->cols,
                                         &self->table_height, &self->table_width);
       g_print ("\n\n");
@@ -1571,7 +1546,7 @@ transaction_ready (FlatpakTransaction *transaction)
   self->progress_row = flatpak_table_printer_get_current_row (printer);
   flatpak_table_printer_finish_row (printer);
 
-  self->table_height += 3; /* 2 for the added lines and one for the newline from the user after the prompt */
+  self->table_height += 3;
 
   if (flatpak_fancy_output ())
     {
@@ -1717,14 +1692,8 @@ flatpak_cli_transaction_run (FlatpakTransaction *transaction,
     {
       g_clear_error (error);
 
-      /* We always want to return an error if there was some kind of operation error,
-         as that causes the main CLI to return an error status. */
-
       if (self->stop_on_first_error)
         {
-          /* For the install/stop_on_first_error we return the first operation error,
-             as we have not yet printed it.  */
-
           g_propagate_error (error, g_steal_pointer (&self->first_operation_error));
           return FALSE;
         }

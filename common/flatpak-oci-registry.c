@@ -74,11 +74,9 @@ struct FlatpakOciRegistry
   char    *token;
   char    *signature_lookaside;
 
-  /* Local repos */
   int dfd;
   GLnxTmpDir *tmp_dir;
 
-  /* Remote repos */
   FlatpakHttpSession *http_session;
   GUri *base_uri;
   FlatpakCertificates *certificates;
@@ -332,7 +330,6 @@ flatpak_oci_registry_new_for_archive (GFile        *archive,
   return oci_registry;
 }
 
-/* We just support the first http uri for now */
 static char *
 choose_alt_uri (GUri        *base_uri,
                 const char **alt_uris)
@@ -947,7 +944,6 @@ get_digest_subpath (FlatpakOciRegistry *self,
     }
   else
     {
-      /* As per above checks this is guaranteed to be a digest */
       g_string_append (s, "blobs/sha256/");
       g_string_append (s, digest + strlen ("sha256:"));
     }
@@ -991,7 +987,6 @@ flatpak_oci_registry_download_blob (FlatpakOciRegistry    *self,
 
   if (self->dfd != -1)
     {
-      /* Local case, trust checksum */
       fd = flatpak_open_file_at (self->dfd, subpath, NULL, cancellable, error);
       if (fd == -1)
         return -1;
@@ -1002,8 +997,6 @@ flatpak_oci_registry_download_blob (FlatpakOciRegistry    *self,
       g_autofree char *checksum = NULL;
       g_autofree char *tmpfile_name = g_strdup_printf ("oci-layer-XXXXXX");
       g_autoptr(GOutputStream) out_stream = NULL;
-
-      /* remote case, download and verify */
 
       uri_s = choose_alt_uri (self->base_uri, alt_uris);
       if (uri_s == NULL)
@@ -1088,7 +1081,6 @@ flatpak_oci_registry_mirror_blob (FlatpakOciRegistry    *self,
   if (dst_subpath == NULL)
     return FALSE;
 
-  /* Check if its already available */
   if (fstatat (self->dfd, dst_subpath, &stbuf, AT_SYMLINK_NOFOLLOW) == 0)
     return TRUE;
 
@@ -1284,7 +1276,7 @@ get_token_for_www_auth (FlatpakOciRegistry *self,
       if (error_detail == NULL)
         g_info ("Unhandled error body format: %s", body_data);
 
-      if (http_status == 401 /* UNAUTHORIZED */)
+      if (http_status == 401 )
         {
           if (error_detail)
             flatpak_fail_error (error, FLATPAK_ERROR_NOT_AUTHORIZED, _("Authorization failed: %s"), error_detail);
@@ -1333,7 +1325,7 @@ flatpak_oci_registry_get_token (FlatpakOciRegistry *self,
     return NULL;
 
   if (self->dfd != -1)
-    return g_strdup (""); // No tokens for local repos
+    return g_strdup ("");
 
   uri_s = parse_relative_uri (self->base_uri, subpath, error);
   if (uri_s == NULL)
@@ -1351,7 +1343,7 @@ flatpak_oci_registry_get_token (FlatpakOciRegistry *self,
   if (http_status >= 200 && http_status < 300)
     return g_strdup ("");
 
-  if (http_status != 401 /* UNAUTHORIZED */)
+  if (http_status != 401 )
     {
       g_set_error (error, G_IO_ERROR, G_IO_ERROR_FAILED, "Unexpected response status %d from repo", http_status);
       return NULL;
@@ -1387,7 +1379,6 @@ flatpak_oci_registry_load_blob (FlatpakOciRegistry *self,
 
   g_assert (self->valid);
 
-  // Note: Allow tags here, means we have to check that its a digest before verifying below
   subpath = get_digest_subpath (self, repository, manifest, TRUE, digest, error);
   if (subpath == NULL)
     return NULL;
@@ -1625,8 +1616,8 @@ flatpak_oci_layer_writer_compress (FlatpakOciLayerWriter *self,
 
       total_bytes_read += bytes_read;
     }
-  while ((length > 0 && bytes_read == 0) || /* Repeat if we consumed nothing */
-         (at_end && res != G_CONVERTER_FINISHED)); /* Or until finished if at_end */
+  while ((length > 0 && bytes_read == 0) ||
+         (at_end && res != G_CONVERTER_FINISHED));
 
   return total_bytes_read;
 }
@@ -1713,7 +1704,6 @@ flatpak_oci_registry_write_layer (FlatpakOciRegistry         *self,
   flatpak_oci_layer_writer_reset (oci_layer_writer);
 
   oci_layer_writer->archive = g_steal_pointer (&a);
-  /* Transfer ownership of the tmpfile */
   oci_layer_writer->tmpf = tmpf;
   tmpf.initialized = 0;
 
@@ -1820,7 +1810,7 @@ checksum_read_cb (struct archive *a, void *user_data, const void **buff)
   while (G_UNLIKELY (bytes_read == -1 && errno == EINTR));
 
   if (bytes_read <= 0)
-    data->at_end = TRUE; /* Failed or eof */
+    data->at_end = TRUE;
 
   if (bytes_read < 0)
     {
@@ -2055,11 +2045,9 @@ delta_clean_path (const char *path)
   g_autofree char *canonical_path = NULL;
   const char *rel_canonical_path = NULL;
 
-  /* Canonicallize this as if it was absolute (to avoid ever going out of the top dir) */
   abs_path = g_strconcat ("/", path, NULL);
   canonical_path = flatpak_canonicalize_filename (abs_path);
 
-  /* Then convert back to relative */
   rel_canonical_path = canonical_path;
   while (*rel_canonical_path == '/')
     rel_canonical_path++;
@@ -2232,7 +2220,6 @@ flatpak_oci_registry_apply_delta (FlatpakOciRegistry    *self,
                                   &out, cancellable, error))
     return -1;
 
-  // This is the read-only version we return
   // Note: that we need to open this before we unlink it
   fd = flatpak_open_file_at (self->tmp_dfd, tmpfile_name, NULL, cancellable, error);
   (void) unlinkat (self->tmp_dfd, tmpfile_name, 0);
@@ -2268,7 +2255,6 @@ flatpak_oci_registry_apply_delta_to_blob (FlatpakOciRegistry    *self,
   if (!flatpak_oci_registry_apply_delta_stream (self, delta_fd, content_dir, out, cancellable, error))
     return NULL;
 
-  /* Seek to start to get checksum */
   lseek (tmpf.fd, 0, SEEK_SET);
 
   checksum = checksum_fd (tmpf.fd, cancellable, error);
@@ -2302,7 +2288,7 @@ flatpak_oci_registry_find_delta_manifest (FlatpakOciRegistry    *registry,
 
 #ifndef HAVE_ZSTD
   if (TRUE)
-    return NULL; /* Don't find deltas if we can't apply them */
+    return NULL;
 #endif
 
   if (delta_manifest_url != NULL)
@@ -2531,8 +2517,6 @@ flatpak_oci_index_ensure_cached (FlatpakHttpSession *http_session,
 
   path = g_string_new (g_uri_get_path (base_uri));
 
-  /* Append /index/static or /static to the path.
-   */
   if (!g_str_has_suffix (path->str, "/"))
     g_string_append_c (path, '/');
 
@@ -2541,7 +2525,6 @@ flatpak_oci_index_ensure_cached (FlatpakHttpSession *http_session,
 
   g_string_append (path, "static");
 
-  /* Replace path */
   tmp_uri = g_uri_build (g_uri_get_flags (base_uri),
                          g_uri_get_scheme (base_uri),
                          g_uri_get_userinfo (base_uri),
@@ -2563,7 +2546,6 @@ flatpak_oci_index_ensure_cached (FlatpakHttpSession *http_session,
       tag = g_strdup ("latest");
     }
 
-  /* Remove fragment */
   tmp_uri = g_uri_build (g_uri_get_flags (base_uri),
                          g_uri_get_scheme (base_uri),
                          g_uri_get_userinfo (base_uri),
@@ -2728,7 +2710,6 @@ flatpak_oci_index_make_summary (GFile        *index,
   additional_metadata_builder = g_variant_builder_new (G_VARIANT_TYPE ("a{sv}"));
   ref_sparse_data_builder = g_variant_builder_new (G_VARIANT_TYPE ("a{sa{sv}}"));
 
-  /* The summary has to be sorted by ref */
   g_array_sort (images, (GCompareFunc) compare_image_by_ref);
 
   for (i = 0; i < images->len; i++)
@@ -2756,7 +2737,7 @@ flatpak_oci_index_make_summary (GFile        *index,
 
       metadata_contents = get_image_metadata (image, "org.flatpak.metadata");
       if (metadata_contents == NULL && !g_str_has_prefix (ref, "appstream/"))
-        continue; /* Not a flatpak, skip */
+        continue;
 
       if (!g_str_has_prefix (image->digest, "sha256:"))
         {
@@ -2852,8 +2833,6 @@ add_icon_image (FlatpakHttpSession  *http_session,
   g_autofree char *icon_name = g_strconcat (id, ".png", NULL);
   g_autofree char *icon_path = g_build_filename (subdir, icon_name, NULL);
 
-  /* Create the destination directory */
-
   if (!glnx_shutil_mkdir_p_at (icons_dfd, subdir, 0755, cancellable, error))
     return FALSE;
 
@@ -2867,7 +2846,7 @@ add_icon_image (FlatpakHttpSession  *http_session,
 
           if (!glnx_file_replace_contents_at (icons_dfd, icon_path,
                                               decoded, decoded_size,
-                                              0 /* flags */, cancellable, error))
+                                              0 , cancellable, error))
             return FALSE;
 
           g_hash_table_replace (used_icons, g_steal_pointer (&icon_path), GUINT_TO_POINTER (1));
@@ -2892,7 +2871,7 @@ add_icon_image (FlatpakHttpSession  *http_session,
         return FALSE;
 
       if (!flatpak_cache_http_uri (http_session, icon_uri_s, certificates,
-                                   0 /* flags */,
+                                   0 ,
                                    icons_dfd, icon_path,
                                    NULL, NULL,
                                    cancellable, &local_error) &&
@@ -3069,7 +3048,7 @@ clean_unused_icons_recurse (int           icons_dfd,
     }
   else
     {
-      if (dirpath) /* Don't remove the toplevel icons/ directory */
+      if (dirpath)
         if (!glnx_unlinkat (icons_dfd, dirpath, AT_REMOVEDIR, error))
           return FALSE;
     }
@@ -3488,7 +3467,7 @@ flatpak_pull_from_oci (OstreeRepo            *repo,
       if (delta_layer)
         {
           g_info ("Using OCI delta %s for layer %s", delta_layer->digest, layer->digest);
-          expected_digest = image_config->rootfs.diff_ids[i]; /* The delta recreates the uncompressed tar so use that digest */
+          expected_digest = image_config->rootfs.diff_ids[i];
         }
       else
         {
@@ -3512,7 +3491,7 @@ flatpak_pull_from_oci (OstreeRepo            *repo,
           blob_fd = flatpak_oci_registry_download_blob (registry, oci_repository, FALSE,
                                                         image_config->rootfs.diff_ids[i], NULL,
                                                         oci_layer_progress, &progress_data,
-                                                        cancellable, NULL); /* No error here, we report the first error if this fails */
+                                                        cancellable, NULL);
         }
 
       if (blob_fd == -1)
@@ -3589,8 +3568,6 @@ flatpak_pull_from_oci (OstreeRepo            *repo,
   else
     full_ref = g_strdup (ref);
 
-  /* Don’t need to set the collection ID here, since the ref is bound to a
-   * collection via its remote. */
   ostree_repo_transaction_set_ref (repo, NULL, full_ref, commit_checksum);
 
   if (!ostree_repo_commit_transaction (repo, NULL, cancellable, error))

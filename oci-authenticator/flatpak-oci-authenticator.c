@@ -344,7 +344,6 @@ static char *
 canonicalize_registry_uri (const char *oci_registry_uri)
 {
   const char *slash;
-  /* Skip http: part */
   while (*oci_registry_uri != 0 &&
          *oci_registry_uri != ':')
     oci_registry_uri++;
@@ -352,7 +351,6 @@ canonicalize_registry_uri (const char *oci_registry_uri)
   if (*oci_registry_uri != 0)
     oci_registry_uri++;
 
-  /* Skip slashes */
   while (*oci_registry_uri != 0 &&
          *oci_registry_uri == '/')
     oci_registry_uri++;
@@ -506,7 +504,6 @@ handle_request_ref_tokens (FlatpakAuthenticator *f_authenticator,
     return error_request (request, sender, error);
 
 
-  /* Look up credentials in config files */
   if (!have_auth)
     {
       g_info ("Looking for %s in auth info", oci_registry_uri);
@@ -514,7 +511,6 @@ handle_request_ref_tokens (FlatpakAuthenticator *f_authenticator,
       have_auth = auth != NULL;
     }
 
-  /* Try to see if we can get a token without presenting credentials */
   n_refs = g_variant_n_children (arg_refs);
   if (!have_auth && n_refs > 0)
     {
@@ -531,20 +527,14 @@ handle_request_ref_tokens (FlatpakAuthenticator *f_authenticator,
             {
               g_info ("Anonymous authentication failed: %s", anon_error->message);
 
-              /* Continue trying with authentication below */
             }
           else
             {
-              /* We failed with some weird reason (network issue maybe?) and it is unlikely
-               * that adding some authentication will fix it. It will just cause a bad UX like
-               * described in #3753, so just return the error early.
-               */
               return error_request (request, sender, anon_error);
             }
         }
     }
 
-  /* Prompt the user for credentials */
   n_refs = g_variant_n_children (arg_refs);
   if (!have_auth && n_refs > 0 &&
       !no_interaction)
@@ -577,7 +567,6 @@ handle_request_ref_tokens (FlatpakAuthenticator *f_authenticator,
               else
                 {
                   g_info ("Auth failed getting token: %s", error->message);
-                  /* Keep error for reporting below, or clear on next iteration start */
                 }
             }
         }
@@ -626,7 +615,6 @@ flatpak_authorize_method_handler (GDBusInterfaceSkeleton *interface,
                                   gpointer                user_data)
 
 {
-  /* Ensure we don't idle exit */
   schedule_idle_callback ();
 
   return TRUE;
@@ -653,7 +641,6 @@ on_bus_acquired (GDBusConnection *connection,
   g_dbus_interface_skeleton_set_flags (G_DBUS_INTERFACE_SKELETON (authenticator),
                                        G_DBUS_INTERFACE_SKELETON_FLAGS_HANDLE_METHOD_INVOCATIONS_IN_THREAD);
 
-  /* This is only used for idle tracking atm */
   g_signal_connect (authenticator, "g-authorize-method",
                     G_CALLBACK (flatpak_authorize_method_handler),
                     NULL);
@@ -691,7 +678,6 @@ message_handler (const gchar   *log_domain,
                  const gchar   *message,
                  gpointer       user_data)
 {
-  /* Make this look like normal console output */
   if (log_level & (G_LOG_LEVEL_DEBUG | G_LOG_LEVEL_INFO))
     g_printerr ("F: %s\n", message);
   else
@@ -791,7 +777,6 @@ main (int    argc,
                                   NULL,
                                   NULL);
 
-  /* Ensure we don't idle exit */
   schedule_idle_callback ();
 
   g_dbus_connection_signal_subscribe (session_bus,

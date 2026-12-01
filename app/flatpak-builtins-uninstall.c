@@ -190,7 +190,6 @@ confirm_runtime_removal (gboolean           yes_opt,
   if (apps == NULL || apps->len == 0)
     return TRUE;
 
-  /* Exclude any apps that will be removed by the current transaction */
   for (guint i = 0; i < udir->refs->len; i++)
     {
       FlatpakDecomposed *uninstall_ref = g_ptr_array_index (udir->refs, i);
@@ -264,7 +263,7 @@ flatpak_builtin_uninstall (int argc, char **argv, GCancellable *cancellable, GEr
     return usage_error (context, _("Must not specify REFs when using --unused"), error);
 
   if (opt_noninteractive)
-    opt_yes = TRUE; /* Implied */
+    opt_yes = TRUE;
 
   prefs = &argv[1];
   n_prefs = argc - 1;
@@ -393,7 +392,6 @@ flatpak_builtin_uninstall (int argc, char **argv, GCancellable *cancellable, GEr
               flatpak_split_partial_ref_arg_novalidate (pref, kinds, opt_arch, default_branch,
                                                         &matched_kinds, &match_id, &match_arch, &match_branch);
 
-              /* We used _novalidate so that the id can be partial, but we can still validate the branch */
               if (match_branch != NULL && !flatpak_is_valid_branch (match_branch, -1, &local_error))
                 return flatpak_fail_error (error, FLATPAK_ERROR_INVALID_REF,
                                            _("Invalid branch %s: %s"), match_branch, local_error->message);
@@ -451,10 +449,8 @@ flatpak_builtin_uninstall (int argc, char **argv, GCancellable *cancellable, GEr
               continue;
             }
 
-          /* Don't show fuzzy matches if an exact match was found in any installation */
           if (found_exact_name_match)
             {
-              /* Walk through the array backwards so we can safely remove */
               for (i = ref_dir_pairs->len; i > 0; i--)
                 {
                   RefDirPair *pair = g_ptr_array_index (ref_dir_pairs, i - 1);
@@ -500,10 +496,8 @@ flatpak_builtin_uninstall (int argc, char **argv, GCancellable *cancellable, GEr
     flatpak_transaction_set_force_uninstall (transaction, opt_force_remove);
     flatpak_transaction_set_disable_related (transaction, opt_no_related);
 
-    /* This disables the remote metadata update, since uninstall is a local-only op */
     flatpak_transaction_set_no_pull (transaction, TRUE);
 
-    /* Walk through the array backwards so we can safely remove */
     for (i = udir->refs->len; i > 0; i--)
       {
         FlatpakDecomposed *ref = g_ptr_array_index (udir->refs, i - 1);
@@ -525,14 +519,13 @@ flatpak_builtin_uninstall (int argc, char **argv, GCancellable *cancellable, GEr
           return FALSE;
       }
 
-    /* These caches may no longer be valid once the transaction runs */
     g_clear_pointer (&udir->runtime_app_map, g_hash_table_unref);
     g_clear_pointer (&udir->extension_app_map, g_hash_table_unref);
 
     if (!flatpak_transaction_run (transaction, cancellable, error))
       {
         if (g_error_matches (*error, FLATPAK_ERROR, FLATPAK_ERROR_ABORTED))
-          g_clear_error (error); /* Don't report on stderr */
+          g_clear_error (error);
 
         return FALSE;
       }
@@ -618,7 +611,7 @@ flatpak_complete_uninstall (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    default: /* REF */
+    default:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
       flatpak_complete_options (completion, user_entries);

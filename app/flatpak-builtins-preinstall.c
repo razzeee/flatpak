@@ -85,11 +85,10 @@ flatpak_builtin_preinstall (int argc, char **argv, GCancellable *cancellable, GE
                                      &dirs, cancellable, error))
     return FALSE;
 
-  /* Use the default dir */
   dir = g_object_ref (g_ptr_array_index (dirs, 0));
 
   if (opt_noninteractive)
-    opt_yes = TRUE; /* Implied */
+    opt_yes = TRUE;
 
   if (opt_noninteractive)
     transaction = flatpak_quiet_transaction_new (dir, error);
@@ -123,7 +122,7 @@ flatpak_builtin_preinstall (int argc, char **argv, GCancellable *cancellable, GE
   if (!flatpak_transaction_run (transaction, cancellable, error))
     {
       if (g_error_matches (*error, FLATPAK_ERROR, FLATPAK_ERROR_ABORTED))
-        g_clear_error (error); /* Don't report on stderr */
+        g_clear_error (error);
 
       return FALSE;
     }
@@ -145,7 +144,7 @@ flatpak_complete_preinstall (FlatpakCompletion *completion)
 
   switch (completion->argc)
     {
-    default: /* REF */
+    default:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
       flatpak_complete_options (completion, user_entries);

@@ -74,11 +74,6 @@ jobs:
         name: test logs
         path: test-logs
 
-  # This is similar to the above, but runs on an older OS with some different configuration:
-  # * Soup instead of curl
-  # * Use built in bubblewrap instead of external
-  # * Use built in xdg-dbus-proxy instead of external
-  # * Disable malcontent build-dependency
   check-alt2:
     name: Build with gcc and test (older)
     runs-on: ubuntu-22.04
@@ -92,7 +87,6 @@ jobs:
         libjson-glib-dev shared-mime-info desktop-file-utils libpolkit-agent-1-dev libpolkit-gobject-1-dev \
         libseccomp-dev libcurl4-openssl-dev libsystemd-dev libxml2-utils libgpgme11-dev gobject-introspection \
         libgirepository1.0-dev libappstream-dev libdconf-dev clang socat meson libdbus-1-dev e2fslibs-dev libc6-dev xdg-desktop-portal
-        # One of the tests wants this
         sudo mkdir /tmp/flatpak-com.example.App-OwnedByRoot
     - name: Check out flatpak
       uses: actions/checkout@v6
@@ -135,7 +129,7 @@ jobs:
 
   clang:
     permissions:
-      security-events: write # for codeql
+      security-events: write
     name: Build with clang and analyze
     runs-on: ubuntu-24.04
     strategy:
@@ -146,7 +140,6 @@ jobs:
         # Learn more:
         # https://docs.github.com/en/free-pro-team@latest/github/finding-security-vulnerabilities-and-errors-in-your-code/configuring-code-scanning#changing-the-languages-that-are-analyzed
     steps:
-    # Initializes the CodeQL tools for scanning.
     - name: Initialize CodeQL
       uses: github/codeql-action/init@v4
       with:
@@ -194,8 +187,8 @@ jobs:
 
   valgrind:
     name: Run tests in valgrind
-    needs: check # Don't run expensive test if main check fails
-    runs-on: ubuntu-24.04 # Might as well test with a different one too
+    needs: check
+    runs-on: ubuntu-24.04
     if: ${{ false }} # Currently Valgrind takes too long and always fails
     steps:
     - name: Install Dependencies

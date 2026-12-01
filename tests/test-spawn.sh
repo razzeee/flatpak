@@ -21,10 +21,6 @@ assert_file_has_content "${test_tmpdir}/spawn-output" "ok"
 
 ok "spawn"
 
-# It's normal for SpawnStarted to *not* get emitted if the command exits too
-# quickly, which means we wouldn't be able to check if we actually received it
-# in this test. Thus, we have the test binary write to a FIFO upon receiving
-# SpawnStarted, and the inner command will block on that FIFO before exiting.
 mkfifo "${test_tmpdir}/spawn-started"
 run_with_sandboxed_bus "${test_builddir}/test-spawn" \
     --notify-start \
@@ -50,8 +46,6 @@ assert_file_has_content spawn.out "spawn-exited.*status=0$"
 
 ok "spawn sandbox with buses"
 
-# Without the session bus the caller has no /run/user/$UID/bus, so its socat
-# connects to the test bus directly
 BUS_ADDRESS=${DBUS_SESSION_BUS_ADDRESS%%,*}
 case "${BUS_ADDRESS}" in
     (unix:path=*)

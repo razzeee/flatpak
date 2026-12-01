@@ -24,8 +24,6 @@ set -euo pipefail
 
 skip_without_bwrap
 
-# Start the fake OCI registry server
-
 httpd oci-registry-server.py --dir=.
 port=$(cat httpd-port)
 
@@ -34,18 +32,11 @@ client="python3 ${test_srcdir}/oci-registry-client.py --url=http://127.0.0.1:${p
 
 setup_repo_no_add oci
 
-# Build OCI bundles and upload them to the registry
-
 ${FLATPAK} build-bundle --runtime --oci $FL_GPGARGS repos/oci oci/platform-image org.test.Platform >&2
 $client add platform latest "$(pwd)/oci/platform-image"
 
 ${FLATPAK} build-bundle --oci $FL_GPGARGS repos/oci oci/app-image org.test.Hello >&2
 $client add hello latest "$(pwd)/oci/app-image"
-
-# Add OCI remote configured to use the mock test authenticator.
-# The default authenticator for OCI remotes is org.flatpak.Authenticator.Oci;
-# we override it to use the mock authenticator that reads its token from
-# $XDG_RUNTIME_DIR/required-token on every call.
 
 ${FLATPAK} remote-add ${U} oci-auth-registry "oci+http://127.0.0.1:${port}" \
     --authenticator-name org.flatpak.Authenticator.test >&2

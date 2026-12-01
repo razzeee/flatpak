@@ -25,7 +25,7 @@ static char *flatpak_installationsdir;
 static char *gpg_homedir;
 static char *gpg_args;
 static char *repo_collection_id;
-static char *httpd_port; /* TODO: leaked? */
+static char *httpd_port;
 int httpd_pid = -1;
 
 static const char *gpg_id = "7B0961FD";
@@ -189,7 +189,6 @@ test_system_installation (void)
 static void
 test_multiple_system_installations (void)
 {
-  /* This is sorted according to the specific priority of each installation */
   static InstallationExtraData expected_installations[] = {
     { "extra-installation-2", "Extra system installation 2", 25, FLATPAK_STORAGE_TYPE_SDCARD},
     { "extra-installation-1", "Extra system installation 1", 10, FLATPAK_STORAGE_TYPE_MMC},
@@ -240,8 +239,6 @@ test_multiple_system_installations (void)
 
       current_storage_type = flatpak_installation_get_storage_type (installation);
       g_assert_cmpint (current_storage_type, ==, expected_installations[i].storage_type);
-
-      /* Now test that flatpak_installation_new_system_with_id() works too */
 
       new_install = flatpak_installation_new_system_with_id (current_id, NULL, &error);
       g_assert_nonnull (new_install);
@@ -615,18 +612,14 @@ test_timestamp (void)
   inst = flatpak_installation_new_user (NULL, &error);
   g_assert_no_error (error);
 
-  /* Get initial modification time */
   mtime1 = flatpak_installation_get_timestamp (inst);
   g_assert_cmpuint (mtime1, <, G_MAXUINT64);
 
-  /* Wait at least 1 second */
   sleep (1);
 
-  /* Modification time should stay the same when nothing changes */
   mtime2 = flatpak_installation_get_timestamp (inst);
   g_assert_cmpuint (mtime2, ==, mtime1);
 
-  /* Modifying a remote should update the modification time */
   remote = flatpak_installation_get_remote_by_name (inst, repo_name, NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (remote);
@@ -635,13 +628,11 @@ test_timestamp (void)
   flatpak_installation_modify_remote (inst, remote, NULL, &error);
   g_assert_no_error (error);
 
-  /* Need to drop caches to see the new modification time */
   flatpak_installation_drop_caches (inst, NULL, NULL);
 
   mtime3 = flatpak_installation_get_timestamp (inst);
   g_assert_cmpuint (mtime3, >, mtime2);
 
-  /* Restore the remote state */
   flatpak_remote_set_disabled (remote, FALSE);
   flatpak_installation_modify_remote (inst, remote, NULL, &error);
   g_assert_no_error (error);
@@ -729,7 +720,6 @@ test_remote (void)
   g_assert_true (res);
   g_assert_true (gpg_verify_summary);
 
-  /* Temporarily unset the collection ID */
   flatpak_remote_set_collection_id (remote, NULL);
   g_assert_cmpstr (flatpak_remote_get_collection_id (remote), ==, NULL);
 
@@ -771,7 +761,6 @@ test_remote (void)
   flatpak_remote_set_default_branch (remote, "master");
   assert_cmpstr_free_lhs (flatpak_remote_get_default_branch (remote), ==, "master");
 
-  /* It should be an error to disable GPG while a collection ID is set. */
   g_assert_true (flatpak_remote_get_gpg_verify (remote));
   flatpak_remote_set_gpg_verify (remote, FALSE);
   g_assert_false (flatpak_remote_get_gpg_verify (remote));
@@ -780,7 +769,6 @@ test_remote (void)
   g_clear_error (&error);
   g_assert_false (res);
 
-  /* Unset the collection ID and try again. */
   flatpak_remote_set_collection_id (remote, NULL);
   g_assert_cmpstr (flatpak_remote_get_collection_id (remote), ==, NULL);
   g_assert_false (flatpak_remote_get_gpg_verify (remote));
@@ -801,7 +789,6 @@ test_remote (void)
   g_assert_false (flatpak_remote_get_gpg_verify (remote));
   assert_cmpstr_free_lhs (flatpak_remote_get_default_branch (remote), ==, "master");
 
-  /* back to defaults */
   flatpak_remote_set_title (remote, NULL);
   flatpak_remote_set_prio (remote, 1);
   flatpak_remote_set_noenumerate (remote, FALSE);
@@ -874,7 +861,6 @@ test_remote_new (void)
   g_clear_error (&error);
   g_assert_false (res);
 
-  /* add if needed */
   res = flatpak_installation_add_remote (inst, remote, TRUE, NULL, &error);
   g_assert_no_error (error);
   g_assert_true (res);
@@ -884,7 +870,6 @@ test_remote_new (void)
   remote = flatpak_installation_get_remote_by_name (inst, "my-first-remote", NULL, &error);
   g_assert_no_error (error);
 
-  /* Should be the old value */
   assert_cmpstr_free_lhs (flatpak_remote_get_url (remote), ==, "http://127.0.0.1/nowhere");
 
   g_clear_object (&remote);
@@ -1000,13 +985,11 @@ test_remote_new_from_file (void)
   g_assert_nonnull (remote);
   g_assert_no_error (error);
 
-  /* regular add fails */
   res = flatpak_installation_add_remote (inst, remote, FALSE, NULL, &error);
   g_assert_error (error, FLATPAK_ERROR, FLATPAK_ERROR_ALREADY_INSTALLED);
   g_clear_error (&error);
   g_assert_false (res);
 
-  /* add if needed succeeds and resets filter */
   res = flatpak_installation_add_remote (inst, remote, TRUE, NULL, &error);
   g_assert_no_error (error);
   g_assert_true (res);
@@ -1045,7 +1028,6 @@ create_multi_collection_id_repo (const char *repo_dir)
 {
   g_autofree char *arg0 = NULL;
 
-  /* Create a repository in which each app has a different collection-id */
   arg0 = g_test_build_filename (G_TEST_DIST, "make-multi-collection-id-repo.sh", NULL);
   const char *argv[] = { arg0, repo_dir, NULL };
   run_test_subprocess ((char **) argv, RUN_TEST_SUBPROCESS_DEFAULT);
@@ -1075,38 +1057,32 @@ test_list_refs_in_remotes (void)
   const char *argv[] = { "flatpak", "remote-add", "--user", "--no-gpg-verify",
                          repo_name2, repo_url, NULL };
 
-  /* Add the repo we created above, which holds one collection ID per ref */
   run_test_subprocess ((char **) argv, RUN_TEST_SUBPROCESS_DEFAULT);
 
   inst = flatpak_installation_new_user (NULL, &error);
   g_assert_no_error (error);
 
-  /* Ensure the remote can be successfully found */
   remote = flatpak_installation_get_remote_by_name (inst, repo_name2, NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (remote);
 
-  /* List the refs in the remote we've just added */
   refs1 = flatpak_installation_list_remote_refs_sync (inst, repo_name2, NULL, &error);
 
   g_assert_no_error (error);
   g_assert_nonnull (refs1);
   g_assert_true (refs1->len > 1);
 
-  /* Listing from the remote only gets refs for the main collection id of the remote, and no collection ids */
   for (guint i = 0; i < refs1->len; ++i)
     {
       FlatpakRef *ref = g_ptr_array_index (refs1, i);
       const char *ref_spec = flatpak_ref_format_ref_cached (ref);
       const char *collection_id = flatpak_ref_get_collection_id (ref);
 
-      /* There is no collection ref defined for the remote, so collection id is NULL */
       g_assert_null (collection_id);
 
       g_hash_table_add (ref_specs, (char *)ref_spec);
     }
 
-  /* But listing by file: uri gives us all */
   repo_uri = flatpak_remote_get_url (remote);
   refs2 = flatpak_installation_list_remote_refs_sync (inst, repo_uri, NULL, &error);
 
@@ -1120,10 +1096,8 @@ test_list_refs_in_remotes (void)
       const char *ref_spec = flatpak_ref_format_ref_cached (ref);
       const char *collection_id = flatpak_ref_get_collection_id (ref);
 
-      /* Directly listing a file:/ uri remote returns collection ids for all refs */
       g_assert_nonnull (collection_id);
 
-      /* All the main 1 collection ids should have been recorded above */
       if (g_str_has_suffix (collection_id, "1"))
         g_assert_nonnull (g_hash_table_lookup (ref_specs, ref_spec));
       else
@@ -1220,7 +1194,6 @@ test_list_remote_refs (void)
     }
 }
 
-/* Test the xa.noenumerate option on a remote, which should mask non-installed refs */
 static void
 test_list_remote_refs_noenumerate (void)
 {
@@ -1241,7 +1214,6 @@ test_list_remote_refs_noenumerate (void)
   g_assert_nonnull (refs);
   g_assert_cmpint (refs->len, ==, 4);
 
-  /* Install a runtime */
   G_GNUC_BEGIN_IGNORE_DEPRECATIONS
   runtime_ref = flatpak_installation_install (inst,
                                               repo_name,
@@ -1253,7 +1225,6 @@ test_list_remote_refs_noenumerate (void)
   g_assert_no_error (error);
   g_assert_true (FLATPAK_IS_INSTALLED_REF (runtime_ref));
 
-  /* Set xa.noenumerate=true */
   remote = flatpak_installation_get_remote_by_name (inst, repo_name, NULL, &error);
   g_assert_no_error (error);
   flatpak_remote_set_noenumerate (remote, TRUE);
@@ -1261,7 +1232,6 @@ test_list_remote_refs_noenumerate (void)
   g_assert_no_error (error);
   g_assert_true (res);
 
-  /* Only the platform should be visible */
   g_clear_pointer (&refs, g_ptr_array_unref);
   refs = flatpak_installation_list_remote_refs_sync (inst, repo_name, NULL, &error);
   g_assert_no_error (error);
@@ -1270,7 +1240,6 @@ test_list_remote_refs_noenumerate (void)
 
   empty_installation (inst);
 
-  /* Set xa.noenumerate=false */
   flatpak_remote_set_noenumerate (remote, FALSE);
   res = flatpak_installation_modify_remote (inst, remote, NULL, &error);
   g_assert_no_error (error);
@@ -1297,7 +1266,6 @@ test_update_installed_ref_if_missing_runtime (void)
 
   empty_installation (inst);
 
-  /* Install the app */
   G_GNUC_BEGIN_IGNORE_DEPRECATIONS
   iref = flatpak_installation_install (inst,
                                        repo_name,
@@ -1311,7 +1279,6 @@ test_update_installed_ref_if_missing_runtime (void)
   g_assert_true (FLATPAK_IS_INSTALLED_REF (iref));
   g_clear_object (&iref);
 
-  /* Install the Locale extension */
   G_GNUC_BEGIN_IGNORE_DEPRECATIONS
   iref = flatpak_installation_install (inst,
                                        repo_name,
@@ -1331,8 +1298,6 @@ test_update_installed_ref_if_missing_runtime (void)
   g_assert_cmpstr (flatpak_ref_get_name (FLATPAK_REF (iref)), ==, "org.test.Hello");
   iref = NULL;
 
-  /* Prepare an update transaction to update org.test.Hello. The missing org.test.Platform
-     runtime should automatically be installed with it. */
   transaction = flatpak_transaction_new_for_installation (inst, NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (transaction);
@@ -1375,7 +1340,6 @@ test_update_related_refs (void)
 
   empty_installation (inst);
 
-  /* Install a runtime */
   G_GNUC_BEGIN_IGNORE_DEPRECATIONS
   runtime_ref = flatpak_installation_install (inst,
                                               repo_name,
@@ -1399,7 +1363,6 @@ test_update_related_refs (void)
   g_assert_true (FLATPAK_IS_INSTALLED_REF (iref));
   g_clear_object (&iref);
 
-  /* We expect no installed related refs (i.e. org.test.Hello.Locale) at this point */
   related_refs = flatpak_installation_list_installed_related_refs_sync (inst, repo_name, app, NULL, &error);
   g_assert_cmpint (related_refs->len, ==, 0);
 
@@ -1409,8 +1372,6 @@ test_update_related_refs (void)
   iref = g_ptr_array_index (updatable_refs, 0);
   g_assert_cmpstr (flatpak_ref_get_name (FLATPAK_REF (iref)), ==, "org.test.Hello");
 
-  /* Prepare an update transaction to update org.test.Hello. The missing related .Locale
-     extension should automatically be installed with it. */
   transaction = flatpak_transaction_new_for_installation (inst, NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (transaction);
@@ -1427,10 +1388,6 @@ test_update_related_refs (void)
   g_assert_nonnull (iref);
   g_assert_no_error (error);
 
-  /* Now check that when we have only subpaths of the locale extension
-   * installed and we change the configured languages, it shows as needing an
-   * update.
-   */
   subpaths = flatpak_installed_ref_get_subpaths (iref);
   g_assert_cmpint (g_strv_length ((char **) subpaths), ==, 1);
   g_assert_cmpstr (subpaths[0], ==, "/de");
@@ -1447,7 +1404,6 @@ test_update_related_refs (void)
   iref = g_ptr_array_index (updatable_refs, 0);
   g_assert_cmpstr (flatpak_ref_get_name (FLATPAK_REF (iref)), ==, "org.test.Hello.Locale");
 
-  /* Now update org.test.Hello.Locale and check that the subpaths are updated. */
   g_clear_object (&transaction);
   transaction = flatpak_transaction_new_for_installation (inst, NULL, &error);
   g_assert_no_error (error);
@@ -1475,7 +1431,6 @@ test_update_related_refs (void)
   g_assert_cmpstr (subpaths[0], ==, "/de");
   g_assert_cmpstr (subpaths[1], ==, "/es");
 
-  /* Reset things */
   configure_languages ("de");
   empty_installation (inst);
 }
@@ -1529,7 +1484,6 @@ test_list_remote_related_refs (void)
   ref = g_ptr_array_index (refs, 1);
   g_assert_cmpstr (flatpak_ref_get_name (FLATPAK_REF (ref)), ==, "org.test.Hello.Plugin.fun");
 
-  // Make the test with extra-languages, instead of languages
   clean_languages();
   configure_extra_languages();
   flatpak_installation_drop_caches (inst, NULL, &error);
@@ -1608,7 +1562,6 @@ test_list_remote_related_refs_for_installed (void)
   g_assert_cmpstr (flatpak_ref_get_name (FLATPAK_REF (ref)), ==, "org.test.Hello.Plugin.fun");
   g_assert_cmpstr (flatpak_ref_get_branch (FLATPAK_REF (ref)), ==, "v1");
 
-  /* Update the app on the server so its extension version is v2 */
   update_test_app_extension_version ();
   update_repo ("test");
   flatpak_installation_drop_caches (inst, NULL, &error);
@@ -1624,14 +1577,10 @@ test_list_remote_related_refs_for_installed (void)
 
   g_assert_cmpstr (flatpak_ref_get_name (FLATPAK_REF (ref)), ==, "org.test.Hello.Locale");
 
-  /* The installed version needs v1 of the plugin even though v2 is available */
   ref = g_ptr_array_index (refs, 1);
   g_assert_cmpstr (flatpak_ref_get_name (FLATPAK_REF (ref)), ==, "org.test.Hello.Plugin.fun");
   g_assert_cmpstr (flatpak_ref_get_branch (FLATPAK_REF (ref)), ==, "v1");
 
-  /* list_remote_related_refs_sync() should list only v2 since that's the only
-   * version the remote app is compatible with
-   */
   g_clear_pointer (&refs, g_ptr_array_unref);
   refs = flatpak_installation_list_remote_related_refs_sync (inst, repo_name, app, NULL, &error);
   g_assert_nonnull (refs);
@@ -1646,7 +1595,6 @@ test_list_remote_related_refs_for_installed (void)
   g_assert_cmpstr (flatpak_ref_get_name (FLATPAK_REF (ref)), ==, "org.test.Hello.Plugin.fun");
   g_assert_cmpstr (flatpak_ref_get_branch (FLATPAK_REF (ref)), ==, "v2");
 
-  /* Reset things */
   empty_installation (inst);
 }
 
@@ -1829,7 +1777,6 @@ test_install_launch_uninstall (void)
 
   g_ptr_array_unref (refs);
 
-  /* first test an error */
   {
     TESTS_SCOPED_STDOUT_TO_STDERR;
     res = flatpak_installation_launch (inst, "org.test.Hellooo", NULL, NULL, NULL, NULL, &error);
@@ -1838,7 +1785,6 @@ test_install_launch_uninstall (void)
   g_assert_false (res);
   g_clear_error (&error);
 
-  /* now launch the right thing */
   {
     TESTS_SCOPED_STDOUT_TO_STDERR;
     res = flatpak_installation_launch (inst, "org.test.Hello", NULL, NULL, NULL, NULL, &error);
@@ -1868,7 +1814,6 @@ test_install_launch_uninstall (void)
   g_assert_no_error (error);
   g_assert_true (res);
   //FIXME: no progress for uninstall
-  //g_assert_cmpint (progress_count, >, 0);
 
   timeout_reached = FALSE;
   timeout_id = g_timeout_add (500, timeout_cb, &timeout_reached);
@@ -1898,7 +1843,6 @@ test_install_launch_uninstall (void)
   g_assert_no_error (error);
   g_assert_true (res);
   //FIXME: no progress for uninstall
-  //g_assert_cmpint (progress_count, >, 0);
 
   timeout_reached = FALSE;
   timeout_id = g_timeout_add (500, timeout_cb, &timeout_reached);
@@ -2123,9 +2067,6 @@ test_list_updates (void)
   g_assert_no_error (error);
   g_assert_nonnull (transaction);
 
-  /* install org.test.Hello, and have org.test.Hello.Locale and org.test.Platform
-   * added as deps/related
-   */
   res = flatpak_transaction_add_install (transaction, repo_name, app, NULL, &error);
   g_assert_no_error (error);
   g_assert_true (res);
@@ -2149,15 +2090,12 @@ test_list_updates (void)
   g_assert_nonnull (ref);
   g_assert_no_error (error);
 
-  /* Add a previous-id to the deploy file */
   mangle_deploy_file (ref);
 
-  /* Update the test app and the runtime and list the updates */
   update_test_app ();
   update_test_runtime ();
   update_repo ("test");
 
-  /* Drop all in-memory summary caches so we can find the new update */
   flatpak_installation_drop_caches (inst, NULL, &error);
   g_assert_no_error (error);
 
@@ -2175,7 +2113,6 @@ test_list_updates (void)
   g_assert_cmpstr (flatpak_ref_get_name (FLATPAK_REF (update_ref)), ==, "org.test.Platform");
   g_assert_cmpint (flatpak_ref_get_kind (FLATPAK_REF (update_ref)), ==, FLATPAK_REF_KIND_RUNTIME);
 
-  /* Install the app update */
   G_GNUC_BEGIN_IGNORE_DEPRECATIONS
   updated_ref = flatpak_installation_update (inst,
                                              FLATPAK_UPDATE_FLAGS_NONE,
@@ -2194,7 +2131,6 @@ test_list_updates (void)
                       "org.test.Hello.Again.desktop",
                       "hello-again.desktop;net.example.Goodbye.Again.desktop;");
 
-  /* Uninstall the runtime and app */
   empty_installation (inst);
 }
 
@@ -2222,9 +2158,6 @@ test_list_undeployed_updates (void)
   g_assert_no_error (error);
   g_assert_nonnull (transaction);
 
-  /* install org.test.Hello, and have org.test.Hello.Locale and org.test.Platform
-   * added as deps/related
-   */
   res = flatpak_transaction_add_install (transaction, repo_name, app, NULL, &error);
   g_assert_no_error (error);
   g_assert_true (res);
@@ -2243,11 +2176,9 @@ test_list_undeployed_updates (void)
   update_test_app ();
   update_repo ("test");
 
-  /* Drop all in-memory summary caches so we can find the new update */
   flatpak_installation_drop_caches (inst, NULL, &error);
   g_assert_no_error (error);
 
-  /* Install the app update but don't deploy it */
   G_GNUC_BEGIN_IGNORE_DEPRECATIONS
   updated_ref = flatpak_installation_update (inst,
                                              FLATPAK_UPDATE_FLAGS_NO_DEPLOY,
@@ -2270,7 +2201,6 @@ test_list_undeployed_updates (void)
   g_assert_cmpstr (flatpak_ref_get_name (FLATPAK_REF (update_ref)), ==, "org.test.Hello.Locale");
   g_assert_cmpint (flatpak_ref_get_kind (FLATPAK_REF (update_ref)), ==, FLATPAK_REF_KIND_RUNTIME);
 
-  /* Uninstall the runtime and app */
   empty_installation (inst);
 }
 
@@ -2293,19 +2223,12 @@ test_list_rename_updates (void)
 
   empty_installation (inst);
 
-  /* Rename the app on the server before installing it. This will follow a
-   * different code path than if we the installed commit is older than the
-   * commit with the eol-rebase metadata.
-   */
   rename_test_app ("test");
 
   transaction = flatpak_transaction_new_for_installation (inst, NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (transaction);
 
-  /* install org.test.Hello, and have org.test.Hello.Locale and org.test.Platform
-   * added as deps/related
-   */
   res = flatpak_transaction_add_install (transaction, repo_name, app, NULL, &error);
   g_assert_no_error (error);
   g_assert_true (res);
@@ -2321,7 +2244,6 @@ test_list_rename_updates (void)
   g_assert_cmpint (refs->len, ==, 3);
   g_clear_pointer (&refs, g_ptr_array_unref);
 
-  /* Check that the app shows as updatable */
   refs = flatpak_installation_list_installed_refs_for_update (inst, NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (refs);
@@ -2333,10 +2255,8 @@ test_list_rename_updates (void)
   g_assert_cmpstr (flatpak_ref_get_name (FLATPAK_REF (update_ref)), ==, "org.test.Hello.Locale");
   g_assert_cmpint (flatpak_ref_get_kind (FLATPAK_REF (update_ref)), ==, FLATPAK_REF_KIND_RUNTIME);
 
-  /* Uninstall the runtime and app */
   empty_installation (inst);
 
-  /* Undo the rename for the benefit of future tests */
   make_test_app ("test");
   update_repo ("test");
 }
@@ -2357,7 +2277,6 @@ test_list_updates_offline (void)
   g_assert_no_error (error);
   g_assert_nonnull (inst);
 
-  /* Install a runtime */
   G_GNUC_BEGIN_IGNORE_DEPRECATIONS
   runtime_ref = flatpak_installation_install (inst,
                                               repo_name,
@@ -2369,11 +2288,6 @@ test_list_updates_offline (void)
   g_assert_no_error (error);
   g_assert_true (FLATPAK_IS_INSTALLED_REF (runtime_ref));
 
-  /* Note: here we could create an update for the runtime, but it won't be
-   * found anyway since the URL will be wrong.
-   */
-
-  /* Make the URL wrong to simulate being offline */
   remote = flatpak_installation_get_remote_by_name (inst, repo_name, NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (remote);
@@ -2384,19 +2298,16 @@ test_list_updates_offline (void)
   g_assert_no_error (error);
   g_assert_true (res);
 
-  /* Listing updates offline should return an empty array */
   refs = flatpak_installation_list_installed_refs_for_update (inst, NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (refs);
   g_assert_cmpint (refs->len, ==, 0);
 
-  /* Restore the correct URL to the remote */
   flatpak_remote_set_url (remote, saved_url);
   res = flatpak_installation_modify_remote (inst, remote, NULL, &error);
   g_assert_no_error (error);
   g_assert_true (res);
 
-  /* Uninstall the runtime */
   G_GNUC_BEGIN_IGNORE_DEPRECATIONS
   res = flatpak_installation_uninstall (inst,
                                         flatpak_ref_get_kind (FLATPAK_REF (runtime_ref)),
@@ -2625,8 +2536,6 @@ launch_httpd (void)
   g_autofree char *path = g_test_build_filename (G_TEST_DIST, "test-webserver.sh", NULL);
   char *argv[] = {path, "repos", NULL };
 
-  /* The web server puts itself in the background, so we can't wait
-   * for EOF on its stdout, stderr */
   run_test_subprocess (argv, RUN_TEST_SUBPROCESS_NO_CAPTURE);
 
   g_file_get_contents ("httpd-pid", &pid, NULL, &error);
@@ -2767,14 +2676,11 @@ setup_repo (void)
   add_flatpakrepo ("test");
   configure_languages ("de");
 
-  /* another copy of the same repo, with different url */
   g_assert_cmpint (symlink ("test", "repos/copy-of-test"), ==, 0);
 
-  /* another repo, with only the app */
   make_test_app ("test-without-runtime");
   update_repo ("test-without-runtime");
 
-  /* another repo, with only the runtime */
   make_test_runtime ("test-runtime-only");
   update_repo ("test-runtime-only");
   add_flatpakrepo ("test-runtime-only");
@@ -2933,9 +2839,6 @@ global_teardown (void)
   g_free (testdir);
 }
 
-/* Check some basic transaction getters, without running a transaction
- * or adding ops.
- */
 static void
 test_misc_transaction (void)
 {
@@ -3179,9 +3082,6 @@ op_done_with_change (FlatpakTransaction          *transaction,
   g_assert_cmpint (result, ==, 0);
 }
 
-/* Do a bunch of installs and uninstalls with a transaction, and check
- * that ops looks as expected, and that signal are fired.
- */
 static void
 test_transaction_install_uninstall (void)
 {
@@ -3215,16 +3115,13 @@ test_transaction_install_uninstall (void)
   g_assert_no_error (error);
   g_assert_nonnull (inst);
 
-  /* start from a clean slate */
   empty_installation (inst);
 
-  /* Check that it is indeed empty */
   ref = flatpak_installation_get_current_installed_app (inst, "org.test.Hello", NULL, &error);
   g_assert_error (error, FLATPAK_ERROR, FLATPAK_ERROR_NOT_INSTALLED);
   g_assert_null (ref);
   g_clear_error (&error);
 
-  /* update org.test.Hello, we expect a non-installed error */
   transaction = flatpak_transaction_new_for_installation (inst, NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (transaction);
@@ -3238,9 +3135,6 @@ test_transaction_install_uninstall (void)
 
   g_clear_object (&transaction);
 
-  /* install org.test.Hello, and have org.test.Hello.Locale and org.test.Platform
-   * added as deps/related
-   */
   transaction = flatpak_transaction_new_for_installation (inst, NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (transaction);
@@ -3341,7 +3235,6 @@ test_transaction_install_uninstall (void)
 
   g_clear_object (&transaction);
 
-  /* install org.test.Hello again. we expect an already-installed error */
   transaction = flatpak_transaction_new_for_installation (inst, NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (transaction);
@@ -3353,9 +3246,6 @@ test_transaction_install_uninstall (void)
 
   g_clear_object (&transaction);
 
-  /* uninstall org.test.Hello with no_deploy set to TRUE. This should be a
-   * no-op.
-   */
   transaction = flatpak_transaction_new_for_installation (inst, NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (transaction);
@@ -3375,9 +3265,6 @@ test_transaction_install_uninstall (void)
 
   g_clear_object (&transaction);
 
-  /* uninstall org.test.Hello, we expect org.test.Hello.Locale to be
-   * removed with it, but org.test.Platform to stay
-   */
   transaction = flatpak_transaction_new_for_installation (inst, NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (transaction);
@@ -3399,7 +3286,6 @@ test_transaction_install_uninstall (void)
   g_clear_object (&ref);
   g_clear_pointer (&refs, g_ptr_array_unref);
 
-  /* run the transaction again, expect an error */
   res = flatpak_transaction_run (transaction, NULL, &error);
   g_assert_nonnull (error);
   g_assert_false (res);
@@ -3407,9 +3293,6 @@ test_transaction_install_uninstall (void)
 
   g_clear_object (&transaction);
 
-  /* install org.test.Hello and uninstall org.test.Platform. This is
-   * expected to yield an error
-   */
   transaction = flatpak_transaction_new_for_installation (inst, NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (transaction);
@@ -3429,7 +3312,6 @@ test_transaction_install_uninstall (void)
 
   g_clear_object (&transaction);
 
-  /* try again to install org.test.Hello. We'll end up with 3 refs */
   transaction = flatpak_transaction_new_for_installation (inst, NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (transaction);
@@ -3462,7 +3344,6 @@ test_transaction_install_uninstall (void)
 
   g_clear_object (&transaction);
 
-  /* update org.test.Hello. Check that this is a no-op */
   transaction = flatpak_transaction_new_for_installation (inst, NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (transaction);
@@ -3479,7 +3360,6 @@ test_transaction_install_uninstall (void)
 
   g_clear_object (&transaction);
 
-  /* update again, using { "", NULL } as subpaths, to install all */
   transaction = flatpak_transaction_new_for_installation (inst, NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (transaction);
@@ -3496,7 +3376,6 @@ test_transaction_install_uninstall (void)
 
   g_clear_object (&transaction);
 
-  /* uninstall both org.test.Hello and org.test.Platform, leaving an empty installation */
   transaction = flatpak_transaction_new_for_installation (inst, NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (transaction);
@@ -3515,7 +3394,6 @@ test_transaction_install_uninstall (void)
 
   g_clear_object (&transaction);
 
-  /* uninstall again, expect a not-installed error */
   transaction = flatpak_transaction_new_for_installation (inst, NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (transaction);
@@ -3541,7 +3419,6 @@ add_new_remote2 (FlatpakTransaction             *transaction,
   return TRUE;
 }
 
-/* test installing a flatpakref with a transaction */
 static void
 test_transaction_install_flatpakref (void)
 {
@@ -3564,14 +3441,12 @@ test_transaction_install_flatpakref (void)
   g_assert_no_error (error);
   g_assert_nonnull (inst);
 
-  /* start from a clean slate */
   empty_installation (inst);
 
   transaction = flatpak_transaction_new_for_installation (inst, NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (transaction);
 
-  /* pointless, but do it anyway */
   flatpak_transaction_add_dependency_source (transaction, inst);
 
   data = g_bytes_new ("shoobidoo", strlen ("shoobidoo"));
@@ -3699,9 +3574,6 @@ ready_check_get_op (FlatpakTransaction *transaction)
   return TRUE;
 }
 
-/* Test that installing a flatpakref causes both the origin remote and the
- * runtime remote to be created, even if they already exist in another
- * installation */
 static void
 test_transaction_flatpakref_remote_creation (void)
 {
@@ -3762,7 +3634,6 @@ test_transaction_flatpakref_remote_creation (void)
   assert_remote_in_installation (user_inst, "test-without-runtime-repo");
   assert_remote_in_installation (user_inst, "test-runtime-only-repo");
 
-  /* The remote should not use the title of the app as its title */
   remote = flatpak_installation_get_remote_by_name (user_inst, "test-without-runtime-repo", NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (remote);
@@ -3785,7 +3656,6 @@ ready_check_origin_remote (FlatpakTransaction *transaction)
   g_autoptr(GError) error = NULL;
   installation = flatpak_transaction_get_installation (transaction);
 
-  /* The remote should return the ref set as xa.main-ref on it despite having xa.noenumerate set */
   remote = flatpak_installation_get_remote_by_name (installation, "hello-origin", NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (remote);
@@ -3804,7 +3674,6 @@ ready_check_origin_remote (FlatpakTransaction *transaction)
   g_assert_no_error (error);
   g_assert_nonnull (remote_ref);
 
-  /* An extension with the main ref as a prefix should also be visible */
   g_clear_object (&remote_ref);
   remote_ref = flatpak_installation_fetch_remote_ref_sync (installation,
                                                            "hello-origin",
@@ -3819,9 +3688,6 @@ ready_check_origin_remote (FlatpakTransaction *transaction)
   return TRUE;
 }
 
-/* Test that installing a flatpakref causes an origin remote to be created when
- * the file has no SuggestRemoteName= option, and check the options set on the
- * remote */
 static void
 test_transaction_flatpakref_origin_remote_creation (void)
 {
@@ -3870,7 +3736,6 @@ test_transaction_flatpakref_origin_remote_creation (void)
   assert_remote_in_installation (user_inst, "test-runtime-only-repo");
 
   empty_installation (user_inst);
-  /* note: the origin remote will be removed automatically in the above prune */
   assert_remote_not_in_installation (user_inst, "hello-origin");
   remove_remote_user ("test-runtime-only-repo");
 }
@@ -3927,7 +3792,6 @@ check_ready3_abort (FlatpakTransaction *transaction)
   return FALSE;
 }
 
-/* test disabling dependencies and related */
 static void
 test_transaction_deps (void)
 {
@@ -3980,7 +3844,6 @@ test_transaction_deps (void)
   g_assert_error (error, FLATPAK_ERROR, FLATPAK_ERROR_ABORTED);
 }
 
-/* install from a local repository */
 static void
 test_transaction_install_local (void)
 {
@@ -4028,8 +3891,6 @@ test_transaction_install_local (void)
   g_assert_nonnull (remote);
 }
 
-/* Test that we pull the runtime from the same remote as the app even if
- * another remote also provides the runtime and sorts earlier via strcmp() */
 static void
 test_transaction_app_runtime_same_remote (void)
 {
@@ -4052,12 +3913,9 @@ test_transaction_app_runtime_same_remote (void)
 
   add_remote_user ("test-runtime-only", "aaatest-runtime-only-repo");
 
-  /* Drop caches so we find the new remote */
   flatpak_installation_drop_caches (inst, NULL, &error);
   g_assert_no_error (error);
 
-  /* Even with aaatest-runtime-only-repo sorting before test-repo, the runtime
-   * should come from test-repo */
   g_assert_true (strcmp ("aaatest-runtime-only-repo", "test-repo") < 0);
 
   transaction = flatpak_transaction_new_for_installation (inst, NULL, &error);
@@ -4084,14 +3942,10 @@ test_transaction_app_runtime_same_remote (void)
   g_assert_nonnull (runtime_origin);
   g_assert_cmpstr (runtime_origin, ==, repo_name);
 
-  /* Reset things */
   empty_installation (inst);
   remove_remote_user ("aaatest-runtime-only-repo");
 }
 
-/* Test that an installed related ref is updated from its origin remote even if
- * the thing it's related to comes from a different remote which also provides
- * the related ref */
 static void
 test_transaction_update_related_from_different_remote (void)
 {
@@ -4119,11 +3973,9 @@ test_transaction_update_related_from_different_remote (void)
 
   add_remote_user ("test-without-runtime", NULL);
 
-  /* Drop caches so we find the new remote */
   flatpak_installation_drop_caches (inst, NULL, &error);
   g_assert_no_error (error);
 
-  /* Install the plugin only from its remote */
   transaction = flatpak_transaction_new_for_installation (inst, NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (transaction);
@@ -4136,12 +3988,9 @@ test_transaction_update_related_from_different_remote (void)
   g_assert_no_error (error);
   g_assert_true (res);
 
-  /* Update the related ref in the main repo, so we can check that it's not
-   * updated since we should check for updates in its origin repo */
   update_test_app_extension ();
   update_repo ("test");
 
-  /* Install the app from the main remote. The plugin should not be updated */
   g_clear_object (&transaction);
   transaction = flatpak_transaction_new_for_installation (inst, NULL, &error);
   g_assert_no_error (error);
@@ -4155,8 +4004,6 @@ test_transaction_update_related_from_different_remote (void)
   g_assert_no_error (error);
   g_assert_true (res);
 
-  /* Check to make sure the plugin is on a different commit locally than in the
-   * main remote */
   installed_ref = flatpak_installation_get_installed_ref (inst, FLATPAK_REF_KIND_RUNTIME,
                                                           "org.test.Hello.Plugin.fun",
                                                           NULL, "v1", NULL, &error);
@@ -4175,7 +4022,6 @@ test_transaction_update_related_from_different_remote (void)
   g_assert_cmpstr (flatpak_ref_get_commit (FLATPAK_REF (installed_ref)), !=,
                    flatpak_ref_get_commit (FLATPAK_REF (remote_ref)));
 
-  /* Reset things */
   empty_installation (inst);
   remove_remote_user ("test-without-runtime-repo");
 }
@@ -4190,7 +4036,6 @@ ready_set_nodeps_on_remote (FlatpakTransaction *transaction)
 
   installation = flatpak_transaction_get_installation (transaction);
 
-  /* Set the nodeps option on the runtime remote */
   remote = flatpak_installation_get_remote_by_name (installation, "test-runtime-only-repo", NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (remote);
@@ -4201,12 +4046,9 @@ ready_set_nodeps_on_remote (FlatpakTransaction *transaction)
   g_assert_no_error (error);
   g_assert_true (res);
 
-  /* Abort since this transaction is already resolved; we need a new one */
   return FALSE;
 }
 
-/* Test that setting xa.nodeps=true on the remote providing the runtime causes
- * app installation to fail */
 static void
 test_remote_nodeps_option (void)
 {
@@ -4227,7 +4069,6 @@ test_remote_nodeps_option (void)
   assert_remote_not_in_installation (user_inst, "hello-origin");
   assert_remote_not_in_installation (user_inst, "test-runtime-only-repo");
 
-  /* Set the nodeps option on the test-repo remote */
   remote = flatpak_installation_get_remote_by_name (user_inst, "test-repo", NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (remote);
@@ -4263,7 +4104,6 @@ test_remote_nodeps_option (void)
   g_assert_false (res);
   g_clear_error (&error);
 
-  /* Make a new transaction so the runtime resolution happens again */
   g_clear_object (&transaction);
   transaction = flatpak_transaction_new_for_installation (user_inst, NULL, &error);
   g_assert_no_error (error);
@@ -4278,7 +4118,6 @@ test_remote_nodeps_option (void)
   g_assert_false (res);
   g_clear_error (&error);
 
-  /* Set nodeps back to false */
   flatpak_remote_set_nodeps (remote, FALSE);
   res = flatpak_installation_modify_remote (user_inst, remote, NULL, &error);
   g_assert_no_error (error);
@@ -4321,9 +4160,6 @@ hello_dead_cb (GPid     pid,
   g_main_loop_quit (context->loop);
 }
 
-/* test the instance api: install an app, launch it, get the instance,
- * kill it, wait for it to die
- */
 static void
 test_instance (void)
 {
@@ -4445,8 +4281,6 @@ test_instance (void)
             g_auto(GStrv) pids = g_strsplit (g_strstrip (lines[j] + strlen ("NSpid:")), "\t", -1);
             size_t n_pids = g_strv_length (pids);
 
-            /* This launch creates a PID namespace: the getter identifies its
-             * init process, not the application command that it supervises. */
             g_assert_cmpuint (n_pids, >=, 2);
             g_assert_cmpint (g_ascii_strtoll (pids[0], NULL, 10), ==, child_pid);
             g_assert_cmpint (g_ascii_strtoll (pids[n_pids - 1], NULL, 10), ==, 1);
@@ -4662,7 +4496,6 @@ test_overrides (void)
   run_test_subprocess ((char **) argv2, RUN_TEST_SUBPROCESS_DEFAULT);
 }
 
-/* basic tests for bundle ref apis */
 static void
 test_bundle (void)
 {
@@ -4710,15 +4543,12 @@ test_bundle (void)
 
   metadata = flatpak_bundle_ref_get_metadata (ref);
   g_assert_nonnull (metadata);
-  /* FIXME verify format */
 
   appstream = flatpak_bundle_ref_get_appstream (ref);
   g_assert_nonnull (appstream);
-  /* FIXME verify format */
 
   icon = flatpak_bundle_ref_get_icon (ref, 64);
   g_assert_nonnull (icon);
-  /* FIXME verify format */
   g_clear_pointer (&icon, g_bytes_unref);
 
   icon = flatpak_bundle_ref_get_icon (ref, 128);
@@ -4731,7 +4561,6 @@ test_bundle (void)
   g_assert_true (g_file_equal (file, file2));
 }
 
-/* use the installation api to install a bundle */
 static void
 test_install_bundle (void)
 {
@@ -4757,7 +4586,6 @@ test_install_bundle (void)
   g_assert_nonnull (ref);
 }
 
-/* use the installation api to install a flatpakref */
 static void
 test_install_flatpakref (void)
 {
@@ -4791,7 +4619,6 @@ test_install_flatpakref (void)
   g_assert_nonnull (ref);
 }
 
-/* test the installation method to list installed related refs */
 static void
 test_list_installed_related_refs (void)
 {
@@ -4861,7 +4688,6 @@ test_list_installed_related_refs (void)
 
   g_clear_pointer (&refs, g_ptr_array_unref);
 
-  // Make the test with extra-languages, instead of languages
   clean_languages();
   configure_extra_languages();
   empty_installation (inst);
@@ -4988,9 +4814,6 @@ test_bad_remote_name (void)
   g_assert_false (res);
 }
 
-/* Disable all remotes, and install an app from a repo that does not have the runtime.
- * We expect an error.
- */
 static void
 test_transaction_no_runtime (void)
 {
@@ -5126,9 +4949,6 @@ test_installation_unused_refs_excludes_pins (void)
   g_assert_no_error (error);
   g_assert_true (res);
 
-  /* Even though the runtime is unused, it shouldn't show up in
-   * list_unused_refs() because it was installed explicitly not as a dependency
-   * of an app */
   refs = flatpak_installation_list_unused_refs (inst, NULL, NULL, &error);
   g_assert_nonnull (refs);
   g_assert_no_error (error);
@@ -5170,7 +4990,6 @@ test_installation_unused_refs_across_installations (void)
   g_assert_no_error (error);
   g_assert_nonnull (transaction);
 
-  /* We don't want the runtime pinned in this case */
   flatpak_transaction_set_disable_auto_pin (transaction, TRUE);
 
   res = flatpak_transaction_add_install (transaction, "test-runtime-only-repo", runtime, NULL, &error);
@@ -5182,7 +5001,6 @@ test_installation_unused_refs_across_installations (void)
   g_assert_true (res);
   g_clear_object (&transaction);
 
-  /* The runtime should show as unused */
   refs = flatpak_installation_list_unused_refs (system_inst, NULL, NULL, &error);
   g_assert_nonnull (refs);
   g_assert_no_error (error);
@@ -5191,8 +5009,6 @@ test_installation_unused_refs_across_installations (void)
   g_assert_cmpstr (flatpak_ref_get_name (FLATPAK_REF (unused_ref)), ==, "org.test.Platform");
   g_clear_pointer (&refs, g_ptr_array_unref);
 
-  /* Install an app in the user installation that uses the runtime in the
-   * system installation */
   transaction = flatpak_transaction_new_for_installation (user_inst, NULL, &error);
   g_assert_no_error (error);
   g_assert_nonnull (transaction);
@@ -5207,7 +5023,6 @@ test_installation_unused_refs_across_installations (void)
   g_assert_no_error (error);
   g_assert_true (res);
 
-  /* Now the runtime should be used */
   refs = flatpak_installation_list_unused_refs (system_inst, NULL, NULL, &error);
   g_assert_nonnull (refs);
   g_assert_no_error (error);

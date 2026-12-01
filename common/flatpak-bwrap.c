@@ -316,11 +316,6 @@ flatpak_bwrap_add_bind_arg (FlatpakBwrap *bwrap,
     }
 }
 
-/*
- * Sort bwrap->envp. This has no practical effect, but it's easier to
- * see what is going on in a large environment block if the variables
- * are sorted.
- */
 void
 flatpak_bwrap_sort_envp (FlatpakBwrap *bwrap)
 {
@@ -441,8 +436,6 @@ static void
 expect_symlink (const char *host_path,
                 const char *target)
 {
-  /* This shouldn't fail in practice, so there's not much point in
-   * translating the warning */
   if (symlink (target, host_path) < 0 && errno != EEXIST)
     {
       g_warning ("Unable to create symlink at %s: %s",
@@ -531,17 +524,13 @@ flatpak_bwrap_child_setup (GArray *fd_array,
   if (close_fd_workaround)
     g_fdwalk_set_cloexec (3);
 
-  /* If no fd_array was specified, don't care. */
   if (fd_array == NULL)
     return;
 
-  /* Otherwise, mark not - close-on-exec all the fds in the array */
   for (i = 0; i < fd_array->len; i++)
     {
       int fd = g_array_index (fd_array, int, i);
 
-      /* We also seek all fds to the start, because this lets
-         us use the same fd_array multiple times */
       if (lseek (fd, 0, SEEK_SET) < 0)
         {
           /* Ignore the error, not all fds are seekable
@@ -552,7 +541,6 @@ flatpak_bwrap_child_setup (GArray *fd_array,
     }
 }
 
-/* Unset FD_CLOEXEC on the array of fds passed in @user_data */
 void
 flatpak_bwrap_child_setup_cb (gpointer user_data)
 {
@@ -561,8 +549,6 @@ flatpak_bwrap_child_setup_cb (gpointer user_data)
   flatpak_bwrap_child_setup (fd_array, TRUE);
 }
 
-/* Unset FD_CLOEXEC on the array of fds passed in @user_data,
- * but do not set FD_CLOEXEC on all other fds */
 void
 flatpak_bwrap_child_setup_inherit_fds_cb (gpointer user_data)
 {

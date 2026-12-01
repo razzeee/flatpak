@@ -65,7 +65,6 @@ ostree_repo_mode_to_string (OstreeRepoMode mode,
       break;
 
     case OSTREE_REPO_MODE_ARCHIVE:
-      /* Legacy alias */
       ret_mode = "archive-z2";
       break;
 
@@ -204,7 +203,7 @@ print_branches_for_subsummary (FlatpakTablePrinter *printer,
     {
       if (subset == NULL ||
           strcmp (subset, opt_subset) != 0)
-        return; /* Not the requested subset, ignore */
+        return;
     }
 
   meta = g_variant_get_child_value (summary, 1);
@@ -250,10 +249,9 @@ print_branches_for_subsummary (FlatpakTablePrinter *printer,
           flatpak_table_printer_add_decimal_column (printer, installed);
           flatpak_table_printer_add_decimal_column (printer, download);
 
-          /* Subset */
           flatpak_table_printer_add_column (printer, subset);
 
-          flatpak_table_printer_add_column (printer, ""); /* Options */
+          flatpak_table_printer_add_column (printer, "");
 
           if (g_variant_lookup (ref_meta, FLATPAK_SPARSE_CACHE_KEY_ENDOFLIFE, "&s", &eol))
             flatpak_table_printer_append_with_comma_printf (printer, "eol=%s", eol);
@@ -302,7 +300,7 @@ print_branches_for_subsummary (FlatpakTablePrinter *printer,
 
               flatpak_table_printer_add_column (printer, subset);
 
-              flatpak_table_printer_add_column (printer, ""); /* Options */
+              flatpak_table_printer_add_column (printer, "");
 
               if (sparse_cache)
                 {
@@ -515,7 +513,7 @@ print_metadata (OstreeRepo *repo,
             }
         }
     }
-  else /* Version 0 */
+  else
     {
       g_autoptr(GVariant) cache = g_variant_lookup_value (meta, "xa.cache", NULL);
       if (cache)
@@ -673,7 +671,6 @@ log_commit (OstreeRepo *repo,
   if (!dump_commit (checksum, variant, deltas, error))
     goto out;
 
-  /* Get the parent of this commit */
   parent = ostree_commit_get_parent (variant);
   if (parent && !log_commit (repo, parent, TRUE, deltas, error))
     goto out;
@@ -756,7 +753,6 @@ flatpak_builtin_repo (int argc, char **argv,
   if (!opt_info && !opt_branches && !opt_metadata_branch && !opt_commits_branch && !opt_subsets)
     opt_info = TRUE;
 
-  /* Print out the metadata. */
   if (opt_info)
     print_info (repo, index, summary);
 
@@ -792,7 +788,7 @@ flatpak_complete_repo (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* LOCATION */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
 

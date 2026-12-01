@@ -1125,7 +1125,6 @@ flatpak_remote_new_from_file (const char *name, GBytes *data, GError **error)
   read_str_option("collection-id", collection_id);
   read_str_option("xa.title", title);
   read_str_option("xa.filter", filter);
-  /* Canonicalize empty to null-but-is-set */
   if (priv->local_filter && priv->local_filter[0] == 0)
     g_free (g_steal_pointer (&priv->local_filter));
   read_str_option("xa.comment", comment);

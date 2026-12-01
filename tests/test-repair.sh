@@ -12,18 +12,14 @@ set -euo pipefail
 setup_repo
 ${FLATPAK} ${U} install -y test-repo org.test.Hello >&2
 
-# delete the object for files/bin/hello.sh
 rm ${FL_DIR}/repo/objects/32/528a71363ad13e31c767c1a9fec19e0d26713dab1b577ede2c43d1cd977220.file
 
-# dry run repair shouldn't replace the missing file
 ${FLATPAK} ${U} repair --dry-run >&2
 assert_not_has_file ${FL_DIR}/repo/objects/32/528a71363ad13e31c767c1a9fec19e0d26713dab1b577ede2c43d1cd977220.file
 
-# normal repair should replace the missing file
 ${FLATPAK} ${U} repair >&2
 assert_has_file ${FL_DIR}/repo/objects/32/528a71363ad13e31c767c1a9fec19e0d26713dab1b577ede2c43d1cd977220.file
 
-# app should've been reinstalled
 ${FLATPAK} ${U} list -d > list-log
 assert_file_has_content list-log "org\.test\.Hello/"
 
@@ -33,19 +29,16 @@ ok "repair command handles missing files"
 # https://github.com/flatpak/flatpak/issues/6565
 # Reuse the repo and installation from the previous test.
 
-# Clear any pins to ensure a known-empty state before repair
 ${FLATPAK} ${U} pin --remove "runtime/org.test.Platform/$ARCH/master" &>/dev/null || true
 
 ${FLATPAK} ${U} pin > pins-before
 ${FLATPAK} ${U} repair --reinstall-all >&2
 ${FLATPAK} ${U} pin > pins-after
 
-# Pin state must be identical after repair
 diff -q pins-before pins-after >/dev/null || \
     assert_not_reached "repair --reinstall-all changed pin state"
 rm pins-before pins-after
 
-# Clean up
 ${FLATPAK} ${U} uninstall -y org.test.Platform org.test.Hello >&2
 ${FLATPAK} ${U} remote-delete test-repo >&2
 

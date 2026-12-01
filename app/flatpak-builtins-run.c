@@ -223,7 +223,6 @@ flatpak_builtin_run (int argc, char **argv, GCancellable *cancellable, GError **
 
   for (i = 1; i < argc; i++)
     {
-      /* The non-option is the command, take it out of the arguments */
       if (argv[i][0] != '-')
         {
           rest_argv_start = i;
@@ -241,11 +240,8 @@ flatpak_builtin_run (int argc, char **argv, GCancellable *cancellable, GError **
                                      &dirs, cancellable, error))
     return FALSE;
 
-  /* Move the user dir to the front so it "wins" in case an app is in more than
-   * one installation */
   if (dirs->len > 1)
     {
-      /* Walk through the array backwards so we can safely remove */
       for (i = dirs->len; i > 0; i--)
         {
           FlatpakDir *dir = g_ptr_array_index (dirs, i - 1);
@@ -300,9 +296,6 @@ flatpak_builtin_run (int argc, char **argv, GCancellable *cancellable, GError **
           g_propagate_error (error, g_steal_pointer (&local_error));
           return FALSE;
         }
-      /* On error, local_error is set after this point so we can reuse
-         this error rather than later errors, as the app-kind error
-         is more likely interesting. */
     }
 
   if (app_deploy == NULL)
@@ -312,8 +305,6 @@ flatpak_builtin_run (int argc, char **argv, GCancellable *cancellable, GError **
       RefDirPair *chosen_pair = NULL;
       const char *runtime_arch = arch;
 
-      /* If arch is not specified, only run the default arch to avoid asking for prompts for non-primary arches,
-         still asks for prompts if there are multiple branches though */
       if (runtime_arch == NULL)
         runtime_arch = flatpak_get_arch ();
 
@@ -365,7 +356,6 @@ flatpak_builtin_run (int argc, char **argv, GCancellable *cancellable, GError **
 
       if (runtime_deploy == NULL)
         {
-          /* Report old app-kind error, as its more likely right */
           if (local_error != NULL)
             g_propagate_error (error, g_steal_pointer (&local_error));
           else if (local_error2 != NULL)
@@ -381,7 +371,6 @@ flatpak_builtin_run (int argc, char **argv, GCancellable *cancellable, GError **
 
       runtime_ref = flatpak_decomposed_ref (chosen_pair->ref);
 
-      /* Clear app-kind error */
       g_clear_error (&local_error);
     }
   else
@@ -437,7 +426,6 @@ flatpak_builtin_run (int argc, char **argv, GCancellable *cancellable, GError **
         return FALSE;
     }
 
-  /* Default to TRUE, unless sandboxed */
   if (opt_a11y_bus == -1)
     opt_a11y_bus = !opt_sandbox;
   if (opt_session_bus == -1)
@@ -545,7 +533,6 @@ flatpak_builtin_run (int argc, char **argv, GCancellable *cancellable, GError **
                         error))
     return FALSE;
 
-  /* Not actually reached... */
   return TRUE;
 }
 
@@ -572,7 +559,7 @@ flatpak_complete_run (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* NAME */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, user_entries);
       flatpak_complete_options (completion, options);

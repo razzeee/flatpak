@@ -62,7 +62,6 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC (PortalFlatpakUpdateMonitorSkeleton, g_object_unre
 
 #define IDLE_TIMEOUT_SECS 10 * 60
 
-/* Should be roughly 2 seconds */
 #define CHILD_STATUS_CHECK_ATTEMPTS 20
 
 static GStrv original_environ = NULL;
@@ -78,12 +77,11 @@ static int opt_poll_timeout;
 static gboolean opt_poll_when_metered;
 static FlatpakSpawnSupportFlags supports = 0;
 
-G_LOCK_DEFINE_STATIC (update_monitors); /* This protects the three variables below */
+G_LOCK_DEFINE_STATIC (update_monitors);
 static GHashTable *update_monitors;
 static guint update_monitors_timeout = 0;
 static gboolean update_monitors_timeout_running_thread = FALSE;
 
-/* Poll all update monitors twice an hour */
 #define DEFAULT_UPDATE_POLL_TIMEOUT_SEC (30 * 60)
 
 #define PERMISSION_TABLE "flatpak"
@@ -102,23 +100,21 @@ typedef enum {
 static XdpDbusPermissionStore *permission_store;
 
 typedef struct {
-  GMutex lock; /* This protects the closed, running and installed state */
+  GMutex lock;
   gboolean closed;
-  gboolean running; /* While this is set, don't close the monitor */
+  gboolean running;
   gboolean installing;
 
   char *sender;
   char *obj_path;
   GCancellable *cancellable;
 
-  /* Static data */
   char *name;
   char *arch;
   char *branch;
   char *commit;
   char *app_path;
 
-  /* Last reported values, starting at the instance commit */
   char *reported_local_commit;
   char *reported_remote_commit;
 } UpdateMonitorData;
@@ -165,11 +161,6 @@ unref_skeleton_in_timeout (void)
     g_bus_unown_name (name_owner_id);
   name_owner_id = 0;
 
-  /* After we've lost the name or idled we drop the main ref on the helper
-     so that we'll exit when it drops to zero. However, if there are
-     outstanding calls these will keep the refcount up during the
-     execution of them. We do the unref on a timeout to make sure
-     we're completely draining the queue of (stale) requests. */
   g_timeout_add (500, unref_skeleton_in_timeout_cb, NULL);
 }
 
@@ -242,10 +233,8 @@ child_watch_died (GPid     pid,
                                  signal_variant,
                                  NULL);
 
-  /* This frees the pid_data, so be careful */
   g_hash_table_remove (client_pid_data_hash, GUINT_TO_POINTER (pid_data->pid));
 
-  /* This might have caused us to go to idle (zero children) */
   schedule_idle_callback ();
 }
 
@@ -344,7 +333,6 @@ get_child_pid_relative_to_parent_sandbox (int      pid,
     }
 
   if (*error == NULL)
-    /* EOF was reached while reading the file */
     g_set_error (error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND, "NSpid not found");
 
   return 0;
@@ -387,7 +375,6 @@ check_child_pid_status (void *user_data)
       gboolean readd_timer = FALSE;
 
       if (data->attempt >= CHILD_STATUS_CHECK_ATTEMPTS)
-        /* If too many attempts, use a 1 second timeout */
         timeout = 1000;
       else
         timeout = timeouts[MIN (data->attempt, G_N_ELEMENTS (timeouts) - 1)];
@@ -402,7 +389,6 @@ check_child_pid_status (void *user_data)
       readd_timer = data->attempt <= G_N_ELEMENTS (timeouts) || data->attempt == CHILD_STATUS_CHECK_ATTEMPTS;
       data->attempt++;
 
-      /* Make sure the data isn't destroyed */
       data = NULL;
 
       if (readd_timer)
@@ -414,7 +400,6 @@ check_child_pid_status (void *user_data)
       return G_SOURCE_CONTINUE;
     }
 
-  /* Only send the child PID if it's exposed */
   if (pid_data->expose_or_share_pids)
     {
       g_autoptr(GError) error = NULL;
@@ -501,7 +486,6 @@ child_setup_func (gpointer user_data)
   if (data->env_fd != -1)
     drop_cloexec (data->env_fd);
 
-  /* Unblock all signals */
   sigemptyset (&set);
   if (pthread_sigmask (SIG_SETMASK, &set, NULL) == -1)
     {
@@ -509,7 +493,6 @@ child_setup_func (gpointer user_data)
       return;
     }
 
-  /* Reset the handlers for all signals to their defaults. */
   for (i = 1; i < NSIG; i++)
     {
       if (i != SIGSTOP && i != SIGKILL)
@@ -526,7 +509,6 @@ child_setup_func (gpointer user_data)
         }
     }
 
-  /* Second pass in case we needed an in-between fd value to avoid conflicts */
   for (i = 0; i < data->fd_map_len; i++)
     {
       if (fd_map[i].to != fd_map[i].final)
@@ -536,7 +518,6 @@ child_setup_func (gpointer user_data)
           close (fd_map[i].to);
         }
 
-      /* Ensure we inherit the final fd value */
       drop_cloexec (fd_map[i].final);
     }
 
@@ -574,12 +555,10 @@ validate_opath_fd (int        fd,
   int access_mode;
   g_autofree char *path = NULL;
 
-  /* Must be able to get fd flags */
   fd_flags = fcntl (fd, F_GETFL);
   if (fd_flags < 0)
     return glnx_throw_errno_prefix (error, "Failed to get fd flags");
 
-  /* Must be O_PATH */
   if ((fd_flags & O_PATH) != O_PATH)
     {
       g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_FAILED,
@@ -587,7 +566,6 @@ validate_opath_fd (int        fd,
       return FALSE;
     }
 
-  /* Must be able to fstat */
   if (fstat (fd, &st_buf) < 0)
     return glnx_throw_errno_prefix (error, "Failed to fstat");
 
@@ -604,7 +582,6 @@ validate_opath_fd (int        fd,
       st_buf.st_dev != real_st_buf.st_dev ||
       st_buf.st_ino != real_st_buf.st_ino)
     {
-      /* Different files on the inside and the outside, reject the request */
       return glnx_throw (error,
                          "different file inside and outside sandbox");
     }
@@ -736,7 +713,6 @@ handle_spawn (PortalFlatpak         *object,
 
   if (*app_id == 0 && g_getenv ("FLATPAK_PORTAL_MOCK_FLATPAK") != NULL)
     {
-      /* Pretend we had been called from an app for test purposes */
       testing = TRUE;
       g_info ("In unit tests, behaving as though app ID was com.example.App");
       g_clear_pointer (&app_id, g_free);
@@ -893,8 +869,6 @@ handle_spawn (PortalFlatpak         *object,
       fd_map_entry.final = fd_map_entry.to;
       g_array_append_val (fd_map, fd_map_entry);
 
-      /* If stdin/out/err is a tty we try to set it as the controlling
-         tty for the app, this way we can use this to run in a terminal. */
       if ((dest_fd == 0 || dest_fd == 1 || dest_fd == 2) &&
           !child_setup_data.set_tty &&
           isatty (handle_fd))
@@ -1093,13 +1067,6 @@ handle_spawn (PortalFlatpak         *object,
         g_ptr_array_add (flatpak_argv, g_strdup ("--no-a11y-bus"));
     }
 
-  /* Let the environment variables given by the caller override the ones
-   * from extra_args. Don't add them to @env, because they are controlled
-   * by our caller, which might be trying to use them to inject code into
-   * flatpak(1); add them to the environment block instead.
-   *
-   * We don't use --env= here, so that if the values are something that
-   * should not be exposed to other uids, they can remain confidential. */
   n_envs = g_variant_n_children (arg_envs);
   for (i = 0; i < n_envs; i++)
     {
@@ -1243,8 +1210,6 @@ handle_spawn (PortalFlatpak         *object,
   if (devel)
     g_ptr_array_add (flatpak_argv, g_strdup ("--devel"));
 
-  /* Inherit launcher network access from launcher, unless
-     NO_NETWORK set. */
   if (shares != NULL && g_strv_contains ((const char * const *) shares, "network") &&
       !(arg_flags & FLATPAK_SPAWN_FLAGS_NO_NETWORK))
     g_ptr_array_add (flatpak_argv, g_strdup ("--share=network"));
@@ -1499,20 +1464,11 @@ handle_spawn (PortalFlatpak         *object,
       g_info ("Starting: %s\n", cmd->str);
     }
 
-  /* We make a second pass over the fds to find if any "to" fd index
-     overlaps an already in use fd (i.e. one in the "from" category
-     that are allocated randomly). If a fd overlaps "to" fd then its
-     a caller issue and not our fault, so we ignore that. */
   for (i = 0; i < fd_map->len; i++)
     {
       int to_fd = g_array_index (fd_map, FdMapEntry, i).to;
       gboolean conflict = FALSE;
 
-      /* At this point we're fine with using "from" values for this
-         value (because we handle to==from in the code), or values
-         that are before "i" in the fd_map (because those will be
-         closed at this point when dup:ing). However, we can't
-         reuse a fd that is in "from" for j > i. */
       for (j = i + 1; j < fd_map->len; j++)
         {
           int from_fd = g_array_index(fd_map, FdMapEntry, j).from;
@@ -1620,7 +1576,6 @@ authorize_method_handler (GDBusInterfaceSkeleton *interface,
   g_autofree char *app_id = NULL;
   const char *required_sender;
 
-  /* Ensure we don't idle exit */
   schedule_idle_callback ();
 
   required_sender = g_object_get_data (G_OBJECT (interface), "required-sender");
@@ -1668,7 +1623,6 @@ register_update_monitor (PortalFlatpakUpdateMonitor *monitor,
 
   g_hash_table_insert (update_monitors, g_strdup (obj_path), g_object_ref (monitor));
 
-  /* Trigger update timeout if needed */
   if (update_monitors_timeout == 0 && !update_monitors_timeout_running_thread)
     update_monitors_timeout = g_timeout_add_seconds (opt_poll_timeout, check_all_for_updates_cb, NULL);
 
@@ -1827,12 +1781,10 @@ update_monitor_close (PortalFlatpakUpdateMonitor *monitor)
   gboolean do_close;
 
   g_mutex_lock (&m->lock);
-  /* Close at most once, but not if running, if running it will be closed when that is done */
   do_close = !m->closed && !m->running;
   m->closed = TRUE;
   g_mutex_unlock (&m->lock);
 
-  /* Always cancel though, so we can exit any running code early */
   g_cancellable_cancel (m->cancellable);
 
   if (do_close)
@@ -1854,7 +1806,6 @@ clear_installation_cache (void)
     g_hash_table_remove_all (installation_cache);
 }
 
-/* Caching lookup of Installation for a path */
 static FlatpakInstallation *
 lookup_installation_for_path (GFile *path, GError **error)
 {
@@ -1928,7 +1879,7 @@ check_for_updates (PortalFlatpakUpdateMonitor *monitor)
   if (installed_ref == NULL)
     {
       g_info ("getting installed ref failed: %s", error->message);
-      return; /* Never report updates for uninstalled refs */
+      return;
     }
 
   dir = flatpak_installation_get_dir (installation, NULL);
@@ -1937,7 +1888,7 @@ check_for_updates (PortalFlatpakUpdateMonitor *monitor)
 
   ref = flatpak_ref_format_ref_cached (FLATPAK_REF (installed_ref));
   if (flatpak_dir_ref_is_masked (dir, ref))
-    return; /* Never report updates for masked refs */
+    return;
 
   local_commit = flatpak_ref_get_commit (FLATPAK_REF (installed_ref));
 
@@ -1949,9 +1900,6 @@ check_for_updates (PortalFlatpakUpdateMonitor *monitor)
                                                            m->cancellable, &error);
   if (remote_ref == NULL)
     {
-      /* Probably some network issue.
-       * Fall back to the local_commit to at least be able to pick up already installed updates.
-       */
       g_info ("getting remote ref failed: %s", error->message);
       g_clear_error (&error);
       remote_commit = local_commit;
@@ -1961,9 +1909,6 @@ check_for_updates (PortalFlatpakUpdateMonitor *monitor)
       remote_commit = flatpak_ref_get_commit (FLATPAK_REF (remote_ref));
       if (remote_commit == NULL)
         {
-          /* This can happen if we're offline and there is an update from an usb drive.
-           * Not much we can do in terms of reporting it, but at least handle the case
-           */
           g_info ("Unknown remote commit, setting to local_commit");
           remote_commit = local_commit;
         }
@@ -1987,9 +1932,6 @@ check_for_updates (PortalFlatpakUpdateMonitor *monitor)
       g_variant_builder_add (&builder, "{sv}", "local-commit", g_variant_new_string (local_commit));
       g_variant_builder_add (&builder, "{sv}", "remote-commit", g_variant_new_string (remote_commit));
 
-      /* Maybe someone closed the monitor while we were checking for updates, then drop the signal.
-       * There is still a minimal race between this check and the emit where a client could call close()
-       * and still see the signal though. */
       g_mutex_lock (&m->lock);
       is_closed = m->closed;
       g_mutex_unlock (&m->lock);
@@ -2038,7 +1980,7 @@ check_all_for_updates_in_thread_func (GTask *task,
 
           g_mutex_lock (&m->lock);
           m->running = FALSE;
-          if (m->closed) /* Was closed during running, do delayed close */
+          if (m->closed)
             update_monitor_do_close (monitor);
           g_mutex_unlock (&m->lock);
         }
@@ -2047,10 +1989,6 @@ check_all_for_updates_in_thread_func (GTask *task,
   g_list_free_full (monitors, g_object_unref);
 
 
-/* We want to cache stuff between multiple monitors
-   when a poll is scheduled, but there is no need to keep it
-   long term to the next poll, the in-memory is just
-   a waste of space then. */
   clear_installation_cache ();
 
   G_LOCK (update_monitors);
@@ -2522,7 +2460,6 @@ transaction_ready (FlatpakTransaction *transaction,
       const char *ref = flatpak_transaction_operation_get_ref (op);
       FlatpakTransactionOperationType type = flatpak_transaction_operation_get_operation_type (op);
 
-      /* Actual app updates need to not increase permission requirements */
       if (type == FLATPAK_TRANSACTION_OPERATION_UPDATE && g_str_has_prefix (ref, "app/"))
         {
           GKeyFile *new_metadata = flatpak_transaction_operation_get_metadata (op);
@@ -2557,7 +2494,7 @@ transaction_ready (FlatpakTransaction *transaction,
                  NULL);
 
   if (status == PROGRESS_STATUS_EMPTY)
-    return FALSE; /* This will cause us to return an ABORTED error */
+    return FALSE;
 
   return TRUE;
 }
@@ -2566,7 +2503,6 @@ static void
 transaction_progress_changed (FlatpakTransactionProgress *progress,
                               TransactionData *d)
 {
-  /* Only report 100 when really done */
   d->progress = MIN (flatpak_transaction_progress_get_progress (progress), 99);
 
   send_progress (d->out,
@@ -2605,14 +2541,14 @@ transaction_operation_error  (FlatpakTransaction            *transaction,
   gboolean non_fatal = (detail & FLATPAK_TRANSACTION_ERROR_DETAILS_NON_FATAL) != 0;
 
   if (non_fatal)
-    return TRUE;  /* Continue */
+    return TRUE;
 
   send_progress (d->out,
                  d->op,  d->n_ops, d->progress,
                  PROGRESS_STATUS_ERROR,
                  error);
 
-  return FALSE; /* This will cause us to return an ABORTED error */
+  return FALSE;
 }
 
 
@@ -2691,7 +2627,7 @@ do_update_child_process (const char *installation_path, const char *ref, int soc
 
   if (!flatpak_transaction_run (transaction, NULL, &error))
     {
-      if (!g_error_matches (error, FLATPAK_ERROR, FLATPAK_ERROR_ABORTED)) /* If aborted we already sent error */
+      if (!g_error_matches (error, FLATPAK_ERROR, FLATPAK_ERROR_ABORTED))
         send_progress (out, transaction_data.op, transaction_data.n_ops, transaction_data.progress,
                        PROGRESS_STATUS_ERROR, error);
       return 0;
@@ -2747,14 +2683,12 @@ read_variant (GInputStream *in,
                                                       g_steal_pointer (&data_owned)));
 }
 
-/* We do the actual update out of process (in do_update_child_process,
-   via spawn) and just proxy the feedback here */
 static gboolean
 handle_update_responses (PortalFlatpakUpdateMonitor *monitor,
                          int socket_fd,
                          GError **error)
 {
-  g_autoptr(GInputStream) in = g_unix_input_stream_new (socket_fd, FALSE); /* Closed by parent */
+  g_autoptr(GInputStream) in = g_unix_input_stream_new (socket_fd, FALSE);
   UpdateMonitorData *m = update_monitor_get_data (monitor);
   guint32 status;
 
@@ -2783,7 +2717,6 @@ handle_update_responses (PortalFlatpakUpdateMonitor *monitor,
     }
   while (status == PROGRESS_STATUS_RUNNING);
 
-  /* Don't return an received error as we emitted it already, that would cause it to be emitted twice */
   return TRUE;
 }
 
@@ -2821,7 +2754,7 @@ handle_update_in_thread_func (GTask *task,
                                     G_SPAWN_LEAVE_DESCRIPTORS_OPEN,
                                     update_child_setup_func, &sockets[1],
                                     &pid, &error);
-          close (sockets[1]); // Close remote side
+          close (sockets[1]);
           if (spawn_ok)
             {
               if (!handle_update_responses (monitor, sockets[0], &error))
@@ -2830,7 +2763,7 @@ handle_update_in_thread_func (GTask *task,
                     kill (pid, SIGINT);
                 }
             }
-          close (sockets[0]); // Close local side
+          close (sockets[0]);
         }
     }
 
@@ -3024,7 +2957,6 @@ message_handler (const gchar   *log_domain,
                  const gchar   *message,
                  gpointer       user_data)
 {
-  /* Make this look like normal console output */
   if (log_level & (G_LOG_LEVEL_DEBUG | G_LOG_LEVEL_INFO))
     g_printerr ("F: %s\n", message);
   else
@@ -3150,7 +3082,6 @@ main (int    argc,
 
   load_installed_portals (opt_verbose);
 
-  /* Ensure we don't idle exit */
   schedule_idle_callback ();
 
   network_monitor = g_network_monitor_get_default ();

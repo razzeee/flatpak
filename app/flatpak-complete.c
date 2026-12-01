@@ -27,9 +27,6 @@
 #include <errno.h>
 #include <limits.h>
 
-/* Uncomment to get debug traces in /tmp/flatpak-completion-debug.txt (nice
- * to not have it interfere with stdout/stderr)
- */
 #if 0
 void
 flatpak_completion_debug (const gchar *format, ...)
@@ -233,10 +230,10 @@ flatpak_complete_partial_ref (FlatpakCompletion *completion,
       if (state != NULL)
         refs = flatpak_dir_find_remote_refs (dir, state,
                                              (element > 1) ? id : NULL,
-                                             NULL, /* branch */
-                                             NULL, /* default branch */
+                                             NULL,
+                                             NULL,
                                              (element > 2) ? arch : only_arch,
-                                             NULL, /* default arch */
+                                             NULL,
                                              matched_kinds,
                                              FIND_MATCHING_REFS_FLAGS_NONE,
                                              NULL, &error);
@@ -245,7 +242,7 @@ flatpak_complete_partial_ref (FlatpakCompletion *completion,
     {
       refs = flatpak_dir_find_installed_refs (dir,
                                               (element > 1) ? id : NULL,
-                                              NULL, /* branch */
+                                              NULL,
                                               (element > 2) ? arch : only_arch,
                                               matched_kinds,
                                               FIND_MATCHING_REFS_FLAGS_NONE,
@@ -269,13 +266,8 @@ flatpak_complete_partial_ref (FlatpakCompletion *completion,
           char *last_dot = strrchr (parts[element], '.');
 
           if (last_dot == NULL)
-            continue; /* Shouldn't really happen */
+            continue;
 
-          /* Only complete to subrefs if fully matching real part.
-           * For example, only match org.foo.Bar.Sources for
-           * "org.foo.Bar", "org.foo.Bar." or "org.foo.Bar.S", but
-           * not for "org.foo" or other shorter prefixes.
-           */
           if (strncmp (parts[element], cur_parts[element], last_dot - parts[element] - 1) != 0)
             continue;
         }
@@ -283,7 +275,6 @@ flatpak_complete_partial_ref (FlatpakCompletion *completion,
       comp = g_string_new (pref);
       g_string_append (comp, parts[element] + strlen (cur_parts[element]));
 
-      /* Only complete on the last part if the user explicitly adds a / */
       if (element >= 2)
         {
           for (j = element + 1; j < 4; j++)
@@ -398,7 +389,6 @@ flatpak_complete_options (FlatpakCompletion *completion,
                 }
               else if (strcmp (e->long_name, "columns") == 0)
                 {
-                  /* columns are treated separately */
                 }
               else
                 flatpak_complete_word (completion, "%s", prefix);
@@ -408,8 +398,6 @@ flatpak_complete_options (FlatpakCompletion *completion,
         }
       else
         {
-          /* If this is just a switch, then don't add it multiple
-           * times */
           if (!should_filter_out_option_from_completion (completion, e))
             {
               flatpak_complete_word (completion, "--%s ", e->long_name);
@@ -425,7 +413,6 @@ flatpak_complete_options (FlatpakCompletion *completion,
        * continue the loop early and have to increment e. */
       if (e->short_name != 0)
         {
-          /* This is a switch, we may not want to add it */
           if (!e->arg_description)
             {
               if (!should_filter_out_option_from_completion (completion, e))
@@ -559,7 +546,6 @@ parse_completion_line_to_argv (const char        *initial_completion_line,
                                               &completion->original_argv,
                                               NULL);
 
-  /* Make a shallow copy of argv, which will be our "working set" */
   completion->argc = completion->original_argc;
   completion->argv = g_memdup2 (completion->original_argv,
                                 sizeof (gchar *) * (completion->original_argc + 1));
@@ -585,7 +571,6 @@ flatpak_completion_new (const char *arg_line,
       point < 0 || point > INT_MAX)
     return NULL;
 
-  /* Ensure we're not going oob if we got weird arguments. */
   point = MIN ((size_t) point, strlen (arg_line));
 
   completion = g_new0 (FlatpakCompletion, 1);
@@ -601,7 +586,6 @@ flatpak_completion_new (const char *arg_line,
   flatpak_completion_debug ("'%s'", completion->line);
   flatpak_completion_debug (" %*s^", completion->point, "");
 
-  /* compute cur and prev */
   completion->prev = NULL;
   completion->cur = pick_word_at (completion->line, completion->point, &cur_begin);
   if (cur_begin > 0)

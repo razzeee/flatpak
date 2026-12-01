@@ -122,7 +122,6 @@ flatpak_builtin_build_sign (int argc, char **argv, GCancellable *cancellable, GE
                                       cancellable, error))
         return FALSE;
 
-      /* Merge the prefix refs to the full refs table */
       g_hash_table_iter_init (&hashiter, all_refs);
       while (g_hash_table_iter_next (&hashiter, &key, &value))
         {
@@ -178,17 +177,17 @@ flatpak_complete_build_sign (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* LOCATION */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
 
       flatpak_complete_dir (completion);
       break;
 
-    case 2: /* ID */
+    case 2:
       break;
 
-    case 3: /* BRANCH */
+    case 3:
       break;
     }
 

@@ -259,7 +259,6 @@ struct FlatpakDir
 
   GHashTable      *remote_filters;
 
-  /* Config cache, protected by config_cache lock */
   GRegex          *masked;
   GRegex          *pinned;
 
@@ -310,7 +309,6 @@ enum {
 #define X_FLATPAK_KEY_TAGS "X-Flatpak-Tags"
 
 static const char * const allowed_desktop_entry_keys[] = {
-  /* OFFICIAL SPECIFICATION */
   /* Standardised fields that are safe for an app to specify: */
   "Actions",
   "Categories",
@@ -350,14 +348,10 @@ static const char * const allowed_desktop_entry_keys[] = {
    * "TryExec",
    */
 
-  /* CUSTOM EXTENSIONS */
-
-/* Keys controlled by Flatpak: */
   X_FLATPAK_KEY_ID,
   X_FLATPAK_KEY_RENAMED_FROM,
   X_FLATPAK_KEY_TAGS,
 
-  /* Exported, because they are deemed harmless: */
   "X-AppInstall-Keywords",
   "X-AppStream-Ignore",
   "X-CosmicApplet",
@@ -459,11 +453,9 @@ static const char * const allowed_desktop_entry_action_keys[] = {
 };
 
 static const char * const allowed_dbus_service_keys[] = {
-  /* STANDARDISED FIELDS */
   "Exec",
   "Name",
 
-  /* CUSTOM EXTENSIONS */
   /* These fields were used by LocalSearch, but are no longer used and thus
    * are not necessary to export:
    *
@@ -670,7 +662,6 @@ flatpak_remote_state_add_sideload_repo (FlatpakRemoteState *self,
   g_autoptr(GMappedFile) mfile = NULL;
   g_autoptr(OstreeRepo) sideload_repo = NULL;
 
-  /* Sideloading only works if collection id is set */
   if (self->collection_id == NULL)
     return;
 
@@ -696,9 +687,6 @@ flatpak_remote_state_add_sideload_repo (FlatpakRemoteState *self,
 
       if (!_validate_summary_for_collection_id (ss->summary, self->collection_id, &local_error))
         {
-          /* We expect to hit this code path when the repo is providing things
-           * from other remotes
-           */
           g_info ("Sideload repo at path %s not valid for remote %s: %s",
                   flatpak_file_get_path_cached (dir), self->remote_name, local_error->message);
           flatpak_sideload_state_free (ss);
@@ -740,7 +728,6 @@ add_sideload_create_usb_subdirs (GPtrArray *res,
   if (ostree_repo_open (ostree_repo_subpath_repo, NULL, NULL))
     g_ptr_array_add (res, g_object_ref (ostree_repo_subpath));
 
-  /* These paths are used by "flatpak create-usb" */
   dot_ostree_repo_subpath = g_file_resolve_relative_path (parent, ".ostree/repo");
   dot_ostree_repo_subpath_repo = ostree_repo_new (dot_ostree_repo_subpath);
   if (ostree_repo_open (dot_ostree_repo_subpath_repo, NULL, NULL))
@@ -774,9 +761,6 @@ add_sideload_subdirs (GPtrArray *res,
           info == NULL)
         break;
 
-      /* Here we support either a plain repo or, if @recurse is TRUE, the root
-       * directory of a USB created with "flatpak create-usb"
-       */
       if (g_file_info_get_file_type (info) == G_FILE_TYPE_DIRECTORY)
         {
           g_autoptr(OstreeRepo) repo = ostree_repo_new (path);
@@ -795,10 +779,8 @@ flatpak_remote_state_add_sideload_dir (FlatpakRemoteState *self,
 {
   g_autoptr(GPtrArray) sideload_paths = g_ptr_array_new_with_free_func (g_object_unref);
 
-  /* The directory could be a repo */
   flatpak_remote_state_add_sideload_repo (self, dir);
 
-  /* Or it could be a directory with repos in well-known subdirectories */
   add_sideload_create_usb_subdirs (sideload_paths, dir);
   for (int i = 0; i < sideload_paths->len; i++)
     flatpak_remote_state_add_sideload_repo (self, g_ptr_array_index (sideload_paths, i));
@@ -832,16 +814,14 @@ flatpak_remote_state_ensure_subsummary (FlatpakRemoteState *self,
   g_return_val_if_fail (arch != NULL, FALSE);
 
   if (self->summary != NULL)
-    return TRUE; /* We have them all anyway */
+    return TRUE;
 
   if (self->index == NULL)
-    return TRUE; /* Don't fail unnecessarily in e.g. the sideload case */
+    return TRUE;
 
   if (g_hash_table_contains (self->subsummaries, arch))
     return TRUE;
 
-  /* If i.e. we already loaded x86_64 subsummary (which has i386 refs),
-   * don't load i386 one */
   alt_arch = flatpak_get_compat_arch_reverse (arch);
   if (alt_arch != NULL &&
       g_hash_table_contains (self->subsummaries, alt_arch))
@@ -849,7 +829,7 @@ flatpak_remote_state_ensure_subsummary (FlatpakRemoteState *self,
 
   subsummary_info_v = g_hash_table_lookup (self->index_ht, arch);
   if (subsummary_info_v == NULL)
-    return TRUE; /* No refs for this arch */
+    return TRUE;
 
   if (!flatpak_dir_remote_fetch_indexed_summary (dir, self->remote_name, arch, subsummary_info_v, only_cached,
                                                  &bytes, cancellable, error))
@@ -872,7 +852,7 @@ flatpak_remote_state_ensure_subsummary_all_arches (FlatpakRemoteState *self,
                                                    GError            **error)
 {
   if (self->index_ht == NULL)
-    return TRUE; /* No subsummaries, got all arches anyway */
+    return TRUE;
 
   GLNX_HASH_TABLE_FOREACH (self->index_ht, const char *, arch)
     {
@@ -880,7 +860,6 @@ flatpak_remote_state_ensure_subsummary_all_arches (FlatpakRemoteState *self,
 
       if (!flatpak_remote_state_ensure_subsummary (self, dir, arch, only_cached, cancellable, &local_error))
         {
-          /* Don't error on non-cached subsummaries */
           if (only_cached && g_error_matches (local_error, FLATPAK_ERROR, FLATPAK_ERROR_NOT_CACHED))
             continue;
 
@@ -1120,7 +1099,6 @@ flatpak_remote_state_lookup_ref_internal (FlatpakRemoteState  *self,
                                  ref, self->remote_name);
     }
 
-  /* If there is a summary we use it for metadata and for latest. We may later install from a sideloaded source though */
   if (self->summary != NULL || self->index != NULL)
     {
       VarRefInfoRef info;
@@ -1134,7 +1112,6 @@ flatpak_remote_state_lookup_ref_internal (FlatpakRemoteState  *self,
                                    _("No such ref '%s' in remote %s"),
                                    ref, self->remote_name);
 
-      /* Even if its available in the summary we want to install it from a sideload repo if available */
       flatpak_remote_state_lookup_sideload_checksum (self, checksum, out_sideload_path, out_image_source);
 
       if (out_info)
@@ -1162,9 +1139,6 @@ flatpak_remote_state_lookup_ref_internal (FlatpakRemoteState  *self,
   return TRUE;
 }
 
-/* Returns TRUE if the ref is found in the summary or cache.
- * out parameters are only set if the ref is found.
- */
 gboolean
 flatpak_remote_state_lookup_ref (FlatpakRemoteState  *self,
                                  const char          *ref,
@@ -1243,7 +1217,6 @@ flatpak_remote_state_get_main_metadata (FlatpakRemoteState *self)
 }
 
 
-/* 0 if not specified */
 static guint32
 flatpak_remote_state_get_cache_version (FlatpakRemoteState *self)
 {
@@ -1299,7 +1272,6 @@ flatpak_remote_state_lookup_cache (FlatpakRemoteState *self,
           return FALSE;
         }
 
-      /* For stupid historical reasons the xa.cache is double-wrapped in a variant */
       cache_v = var_variant_from_variant (cache_vv);
       cache = var_cache_from_variant (cache_v);
 
@@ -1364,7 +1336,6 @@ flatpak_remote_state_load_data (FlatpakRemoteState *self,
     }
   else
     {
-      /* Look up from sideload */
       g_autofree char *checksum = NULL;
       guint64 timestamp;
       FlatpakSideloadState *ss = NULL;
@@ -1374,8 +1345,6 @@ flatpak_remote_state_load_data (FlatpakRemoteState *self,
       const char *xa_metadata = NULL;
       guint64 download_size = 0;
       guint64 installed_size = 0;
-
-      /* Use sideload refs if any */
 
       if (!flatpak_remote_state_resolve_sideloaded_ref (self, ref, &checksum, &timestamp,
                                                         NULL, &ss, &image_source, error))
@@ -1479,7 +1448,6 @@ flatpak_remote_state_fetch_image_source (FlatpakRemoteState *self,
   g_autofree char *latest_rev = NULL;
   VarRefInfoRef latest_rev_info;
 
-  /* We extract the rev info from the latest, even if we don't use the latest digest, assuming refs don't move */
   if (!flatpak_remote_state_lookup_ref_internal (self, ref, &latest_rev, NULL, &latest_rev_info, NULL, &image_source, error))
     return NULL;
 
@@ -1611,8 +1579,6 @@ flatpak_remote_state_fetch_commit_object (FlatpakRemoteState *self,
           return NULL;
         }
 
-      /* Check that the locally configured collection ID is correct by looking
-       * for it in the commit metadata */
       if (self->collection_id != NULL &&
           (!g_variant_lookup (commit_metadata, OSTREE_COMMIT_META_KEY_COLLECTION_BINDING, "&s", &collection_binding) ||
            g_strcmp0 (self->collection_id, collection_binding) != 0))
@@ -1649,10 +1615,6 @@ flatpak_remote_state_fetch_commit_object (FlatpakRemoteState *self,
 }
 
 
-/* Tries to load the specified commit object that we resolved from
-   this remote.  This either comes from the already available local
-   repo, or from one of the sideloading repos, and if not available we
-   download it from the actual remote. */
 GVariant *
 flatpak_remote_state_load_ref_commit (FlatpakRemoteState *self,
                                       FlatpakDir         *dir,
@@ -1682,7 +1644,6 @@ flatpak_remote_state_load_ref_commit (FlatpakRemoteState *self,
   else
     commit = g_strdup (opt_commit);
 
-  /* First try local availability */
   if (ostree_repo_load_commit (dir->repo, commit, &commit_data, NULL, NULL))
     goto out;
 
@@ -2127,7 +2088,6 @@ append_locations_from_config_file (GPtrArray    *locations,
       goto out;
     }
 
-  /* One configuration file might define more than one installation */
   groups = g_key_file_get_groups (keyfile, &n_groups);
   for (i = 0; i < n_groups; i++)
     {
@@ -2298,7 +2258,6 @@ get_system_locations (GCancellable *cancellable,
    */
   locations = system_locations_from_configuration (cancellable, error);
 
-  /* Only fill the details of the default directory if not overridden. */
   if (!has_system_location (locations, SYSTEM_DIR_DEFAULT_ID))
     {
       append_new_system_location (locations,
@@ -2309,7 +2268,6 @@ get_system_locations (GCancellable *cancellable,
                                   SYSTEM_DIR_DEFAULT_PRIORITY);
     }
 
-  /* Store the list of system locations sorted according to priorities */
   g_ptr_array_sort (locations, system_locations_compare_func);
 
   return g_steal_pointer (&locations);
@@ -2592,7 +2550,6 @@ flatpak_get_preinstall_config (const char    *default_arch,
   configs = g_hash_table_new_full (g_str_hash, g_str_equal,
                                    g_free, (GDestroyNotify)preinstall_config_free);
 
-  /* scan directories in reverse priority order */
   data_dir = g_build_filename (get_data_dir_location (), FLATPAK_PREINSTALL_DIR, NULL);
   if (!scan_preinstall_config_files (data_dir, configs, cancellable, error))
     return NULL;
@@ -2822,9 +2779,7 @@ flatpak_ensure_system_user_cache_dir_location (GError **error)
 
   if (path != NULL &&
       stat (path, &st_buf) == 0 &&
-      /* Must be owned by us */
       st_buf.st_uid == getuid () &&
-      /* and not writeable by others, but readable */
       (st_buf.st_mode & 0777) == 0755)
     return g_file_new_for_path (path);
 
@@ -3508,7 +3463,6 @@ flatpak_dir_set_property (GObject      *object,
   switch (prop_id)
     {
     case PROP_PATH:
-      /* Canonicalize */
       self->basedir = g_file_new_for_path (flatpak_file_get_path_cached (g_value_get_object (value)));
       break;
 
@@ -3577,7 +3531,6 @@ flatpak_dir_init (FlatpakDir *self)
   /* Work around possible deadlock due to: https://bugzilla.gnome.org/show_bug.cgi?id=674885 */
   g_type_ensure (G_TYPE_UNIX_SOCKET_ADDRESS);
 
-  /* Optional data that needs initialization */
   self->extra_data = NULL;
 }
 
@@ -3888,7 +3841,6 @@ flatpak_dir_load_deployed (FlatpakDir        *self,
 
   deploy = flatpak_deploy_new (deploy_dir, ref, metakey, self->repo);
 
-  /* Only load system global overrides for system installed apps */
   if (!self->user)
     {
       deploy->system_overrides = flatpak_load_override_file (NULL, FALSE, error);
@@ -3896,17 +3848,14 @@ flatpak_dir_load_deployed (FlatpakDir        *self,
         return NULL;
     }
 
-  /* Always load user global overrides */
   deploy->user_overrides = flatpak_load_override_file (NULL, TRUE, error);
   if (deploy->user_overrides == NULL)
     return NULL;
 
-  /* Only apps have app overrides */
   if (flatpak_decomposed_is_app (ref))
     {
       g_autofree char *id = flatpak_decomposed_dup_id (ref);
 
-      /* Only load system overrides for system installed apps */
       if (!self->user)
         {
           deploy->system_app_overrides = flatpak_load_override_file (id, FALSE, error);
@@ -3914,7 +3863,6 @@ flatpak_dir_load_deployed (FlatpakDir        *self,
             return NULL;
         }
 
-      /* Always load user overrides */
       deploy->user_app_overrides = flatpak_load_override_file (id, TRUE, error);
       if (deploy->user_app_overrides == NULL)
         return NULL;
@@ -4479,7 +4427,6 @@ upgrade_deploy_data (GBytes             *deploy_data,
   g_variant_dict_insert_value (&metadata_dict, "deploy-version",
                                g_variant_new_int32 (FLATPAK_DEPLOY_VERSION_CURRENT));
 
-  /* Copy all metadata except version from old */
   n = g_variant_n_children (metadata);
   for (i = 0; i < n; i++)
     {
@@ -4501,14 +4448,10 @@ upgrade_deploy_data (GBytes             *deploy_data,
 
   if (old_version < 3)
     {
-      /* We don't know what timestamp to use here, use 0 and special case that for update checks */
       g_variant_dict_insert_value (&metadata_dict, "timestamp",
                                    g_variant_new_uint64 (0));
     }
 
-  /* Deploy versions older than 4 might have some of the below fields, but it's
-   * not guaranteed if the deploy was first created with an old Flatpak version
-   */
   if (old_version < 4)
     {
       const char *commit;
@@ -4520,14 +4463,12 @@ upgrade_deploy_data (GBytes             *deploy_data,
       gsize metadata_size = 0;
       g_autofree char *id = flatpak_decomposed_dup_id (ref);
 
-      /* Add fields from commit metadata to deploy */
       commit = flatpak_deploy_data_get_commit (deploy_data);
       if (!ostree_repo_load_commit (repo, commit, &commit_data, NULL, error))
         return NULL;
       commit_metadata = g_variant_get_child_value (commit_data, 0);
       add_commit_metadata_to_deploy_data (&metadata_dict, commit_metadata);
 
-      /* Add fields from metadata file to deploy */
       keyfile = g_key_file_new ();
       metadata_file = g_file_resolve_relative_path (deploy_dir, "metadata");
       if (!g_file_load_contents (metadata_file, cancellable,
@@ -4603,12 +4544,10 @@ flatpak_dir_ensure_path (FlatpakDir   *self,
                          GCancellable *cancellable,
                          GError      **error)
 {
-  /* In the system case, we use default perms */
   if (!self->user)
     return flatpak_mkdir_p (self->basedir, cancellable, error);
   else
     {
-      /* First make the parent */
       g_autoptr(GFile) parent = g_file_get_parent (self->basedir);
       if (!flatpak_mkdir_p (parent, cancellable, error))
         return FALSE;
@@ -4625,7 +4564,6 @@ flatpak_dir_ensure_path (FlatpakDir   *self,
         {
           if (errno == EEXIST)
             {
-              /* And fix up any existing installs that had too-wide perms */
               struct stat stbuf;
               if (fstatat (parent_dfd, name, &stbuf, 0) < 0)
                 return glnx_throw_errno_prefix (error, "fstatat");
@@ -4656,7 +4594,6 @@ flatpak_dir_migrate_config (FlatpakDir   *self,
   if (changed != NULL)
     *changed = FALSE;
 
-  /* Only do anything if it exists */
   if (!flatpak_dir_maybe_ensure_repo (self, NULL, NULL))
     return TRUE;
 
@@ -4767,7 +4704,6 @@ copy_remote_config (GKeyFile *config,
     {
       g_autofree gchar *value = g_key_file_get_value (group_config, group, keys[i], NULL);
       if (value &&
-          /* Canonicalize empty filter to unset */
           (strcmp (keys[i], "xa.filter") != 0 ||
            *value != 0))
         g_key_file_set_value (config, group, keys[i], value);
@@ -4841,7 +4777,6 @@ _flatpak_dir_find_new_flatpakrepos (FlatpakDir *self, OstreeRepo *repo)
 
   g_assert (repo != NULL);
 
-  /* Predefined remotes only applies for the default system installation */
   if (self->user ||
       (self->extra_data &&
        g_strcmp0 (self->extra_data->id, SYSTEM_DIR_DEFAULT_ID) != 0))
@@ -4938,8 +4873,6 @@ apply_new_flatpakrepo (const char *remote_name,
 out:
   if (!res)
     {
-      /* Roll back the changes. Ideally they would be atomic, because if the
-       * program terminates before we roll back, we end up in a broken state */
       ostree_repo_write_config (repo, old_config, NULL);
       ostree_repo_reload_config (repo, NULL, NULL);
     }
@@ -5035,8 +4968,6 @@ _flatpak_dir_ensure_repo (FlatpakDir   *self,
 
   if (!g_file_query_exists (repodir, cancellable))
     {
-      /* We always use bare-user-only these days, except old installations
-         that still user bare-user */
       OstreeRepoMode mode = OSTREE_REPO_MODE_BARE_USER_ONLY;
 
       if (flatpak_dir_use_system_helper (self, NULL))
@@ -5133,7 +5064,6 @@ _flatpak_dir_ensure_repo (FlatpakDir   *self,
       if (orig_min_free_space_size == NULL)
         new_config = ostree_repo_copy_config (repo);
 
-      /* Scrap previously written min-free-space-percent=0 and replace it with min-free-space-size */
       if (orig_min_free_space_size == NULL &&
           orig_min_free_space_percent != NULL &&
           g_ascii_string_to_unsigned (orig_min_free_space_percent, 10,
@@ -5191,7 +5121,6 @@ _flatpak_dir_ensure_repo (FlatpakDir   *self,
   if (cache_dir == NULL)
     cache_dir = g_file_get_child (repodir, "tmp/cache");
 
-  /* Make sure we didn't reenter weirdly */
   g_assert (self->repo == NULL);
   self->repo = g_object_ref (repo);
   self->cache_dir = g_object_ref (cache_dir);
@@ -5226,7 +5155,6 @@ _flatpak_dir_reload_config (FlatpakDir   *self,
         return FALSE;
     }
 
-  /* Clear cached stuff from repo config */
   G_LOCK (config_cache);
 
   g_clear_pointer (&self->masked, g_regex_unref);
@@ -5478,7 +5406,6 @@ remove_old_appstream_tmpdirs (GFile *dir)
           strcmp (dent->d_name, ".timestamp") == 0)
         continue;
 
-      /* Check for right types and names */
       if (dent->d_type == DT_DIR)
         {
           if (strlen (dent->d_name) != 72 ||
@@ -5493,7 +5420,6 @@ remove_old_appstream_tmpdirs (GFile *dir)
       else
         continue;
 
-      /* Check that the file is at least a day old to avoid races */
       if (!glnx_fstatat (dir_iter.fd, dent->d_name, &stbuf, AT_SYMLINK_NOFOLLOW, NULL))
         continue;
 
@@ -5503,7 +5429,6 @@ remove_old_appstream_tmpdirs (GFile *dir)
 
       tmp = g_file_get_child (dir, dent->d_name);
 
-      /* We ignore errors here, no need to worry anyone */
       g_info ("Deleting stale appstream deploy tmpdir %s", flatpak_file_get_path_cached (tmp));
       (void)flatpak_rm_rf (tmp, NULL, NULL);
     }
@@ -5542,8 +5467,6 @@ remove_old_deploy_tmpdirs (GFile *dir)
           strcmp (dent->d_name, ".timestamp") == 0)
         continue;
 
-      /* Check for right types and names. The format we’re looking for is:
-       * .[0-9a-f]{64}-[0-9A-Z]{6} */
       if (dent->d_type == DT_DIR)
         {
           if (strlen (dent->d_name) != 72 ||
@@ -5553,7 +5476,6 @@ remove_old_deploy_tmpdirs (GFile *dir)
       else
         continue;
 
-      /* Check that the file is at least a day old to avoid races */
       if (!glnx_fstatat (dir_iter.fd, dent->d_name, &stbuf, AT_SYMLINK_NOFOLLOW, NULL))
         continue;
 
@@ -5563,7 +5485,6 @@ remove_old_deploy_tmpdirs (GFile *dir)
 
       tmp = g_file_get_child (dir, dent->d_name);
 
-      /* We ignore errors here, no need to worry anyone */
       g_info ("Deleting stale deploy tmpdir %s", flatpak_file_get_path_cached (tmp));
       (void)flatpak_rm_rf (tmp, NULL, NULL);
     }
@@ -5652,7 +5573,6 @@ flatpak_dir_deploy_appstream (FlatpakDir   *self,
 
   if (new_checksum == NULL && subset == NULL)
     {
-      /* Fall back to old branch (only exist on non-subsets) */
       g_clear_pointer (&branch, g_free);
       branch = g_strdup_printf ("appstream/%s", arch);
       if (!flatpak_repo_resolve_rev (self->repo, NULL, remote, branch, TRUE,
@@ -5689,7 +5609,7 @@ flatpak_dir_deploy_appstream (FlatpakDir   *self,
       if (out_changed)
         *out_changed = FALSE;
 
-      return TRUE; /* No changes, don't checkout */
+      return TRUE;
     }
 
   {
@@ -5705,7 +5625,7 @@ flatpak_dir_deploy_appstream (FlatpakDir   *self,
 
   options.mode = OSTREE_REPO_CHECKOUT_MODE_USER;
   options.overwrite_mode = OSTREE_REPO_CHECKOUT_OVERWRITE_UNION_FILES;
-  options.enable_fsync = FALSE; /* We checkout to a temp dir and sync before moving it in place */
+  options.enable_fsync = FALSE;
   options.bareuseronly_dirs = TRUE; /* https://github.com/ostreedev/ostree/pull/927 */
 
   if (!ostree_repo_checkout_at (self->repo, &options,
@@ -5743,8 +5663,6 @@ flatpak_dir_deploy_appstream (FlatpakDir   *self,
       g_autoptr(GFile) appstream_xml = g_file_get_child (checkout_dir, "appstream.xml");
       g_autoptr(GFileInputStream) in = NULL;
 
-      /* We need some ref filtering, so parse the xml */
-
       in = g_file_read (appstream_xml, NULL, NULL);
       if (in)
         {
@@ -5767,7 +5685,7 @@ flatpak_dir_deploy_appstream (FlatpakDir   *self,
             return FALSE;
         }
 
-      do_compress = TRUE; /* We need to recompress this */
+      do_compress = TRUE;
     }
 
   /* New appstream format don't have compressed file, so we compress it */
@@ -5818,7 +5736,6 @@ flatpak_dir_deploy_appstream (FlatpakDir   *self,
                     cancellable, NULL, NULL, error))
     return FALSE;
 
-  /* Don't delete tmpdir now that it's moved */
   glnx_tmpdir_unset (&tmpdir);
 
   if (syncfs (dfd) != 0)
@@ -5832,7 +5749,6 @@ flatpak_dir_deploy_appstream (FlatpakDir   *self,
                             cancellable, error))
     return FALSE;
 
-  /* Don't delete tmplink now that it's moved */
   g_object_unref (g_steal_pointer (&tmplink));
 
   if (old_dir != NULL &&
@@ -5847,16 +5763,12 @@ flatpak_dir_deploy_appstream (FlatpakDir   *self,
                                 G_FILE_CREATE_REPLACE_DESTINATION, NULL, NULL, error))
     return FALSE;
 
-  /* If we added a new checkout, touch the toplevel dir to tell people that they need
-     to re-scan */
   if (!checkout_exists)
     {
       g_autofree char *appstream_dir_path = g_file_get_path (appstream_dir);
       utime (appstream_dir_path, NULL);
     }
 
-  /* There used to be an bug here where temporary files where not removed, which could use
-   * quite a lot of space over time, so we check for these and remove them. */
   remove_old_appstream_tmpdirs (arch_dir);
 
   if (out_changed)
@@ -6260,9 +6172,6 @@ flatpak_dir_update_appstream (FlatpakDir          *self,
                                        error);
 }
 
-/* Get the configured collection-id for @remote_name, squashing empty strings into
- * %NULL. Return %TRUE if the ID was fetched successfully, or if it was unset or
- * empty. */
 static gboolean
 repo_get_remote_collection_id (OstreeRepo *repo,
                                const char *remote_name,
@@ -6402,7 +6311,6 @@ repo_pull (OstreeRepo                           *self,
   if (error == NULL)
     error = &dummy_error;
 
-  /* We always want this on for every type of pull */
   flags |= OSTREE_REPO_PULL_FLAGS_BAREUSERONLY_FILES;
 
   if (!flatpak_repo_resolve_rev (self, NULL, state->remote_name, ref_to_fetch, TRUE,
@@ -6425,7 +6333,6 @@ repo_pull (OstreeRepo                           *self,
       !ostree_repo_load_commit (self, current_checksum, &old_commit, NULL, error))
     return FALSE;
 
-  /* Pull options */
   g_variant_builder_init (&builder, G_VARIANT_TYPE ("a{sv}"));
   get_common_pull_options (&builder, state, ref_to_fetch, token, dirs_to_pull, current_checksum,
                            force_disable_deltas, flags, progress, dir);
@@ -6582,11 +6489,6 @@ flatpak_dir_setup_extra_data (FlatpakDir                           *self,
       g_autofree char *summary_checksum = NULL;
       GVariant *summary;
 
-      /* Version 1 added extra data details, so we can rely on it
-       * either being in the sparse cache or no extra data.  However,
-       * it only applies to the commit the summary contains, so verify
-       * that too.
-       */
       summary = get_summary_for_ref (state, ref);
       if (summary != NULL &&
           flatpak_summary_lookup_ref (summary, NULL, ref, &summary_checksum, NULL) &&
@@ -6607,7 +6509,6 @@ flatpak_dir_setup_extra_data (FlatpakDir                           *self,
         }
       else
         {
-          /* No summary/cache or old cache version, download commit and get size from there */
           g_autoptr(GVariant) commitv = NULL;
           g_autoptr(GVariant) extra_data_sources = NULL;
 
@@ -6677,15 +6578,12 @@ flatpak_dir_pull_extra_data_to_bytes (FlatpakDir       *self,
                                  _("Invalid extra data name '%s'"), name);
     }
 
-  /* Don't allow file uris here as that could read local files based on remote data */
   if (!g_str_has_prefix (uri, "http:") &&
       !g_str_has_prefix (uri, "https:"))
     {
       return flatpak_fail_error (error, FLATPAK_ERROR_INVALID_DATA,
                                  _("Unsupported extra data uri %s"), uri);
     }
-
-  /* TODO: Download to disk to support resumed downloads on error */
 
   base_dir = flatpak_get_user_base_dir_location ();
   extra_local_file = flatpak_build_file (base_dir,
@@ -6782,7 +6680,6 @@ flatpak_dir_pull_extra_data (FlatpakDir       *self,
   if (n_extra_data == 0)
     return TRUE;
 
-  /* Other fields were already set in flatpak_dir_setup_extra_data() */
   flatpak_progress_start_extra_data (progress);
 
   for (size_t i = 0; i < n_extra_data; i++)
@@ -7168,7 +7065,6 @@ flatpak_dir_pull_oci (FlatpakDir          *self,
 
   oci_digest = flatpak_image_source_get_digest (image_source);
 
-  /* Short circuit if we've already got this commit */
   if (latest_alt_commit != NULL && strcmp (oci_digest + strlen ("sha256:"), latest_alt_commit) == 0)
     return TRUE;
 
@@ -7306,8 +7202,6 @@ flatpak_dir_pull (FlatpakDir                           *self,
       g_ptr_array_add (subdirs_arg, NULL);
     }
 
-  /* Setup extra data information before starting to pull, so we can have precise
-   * progress reports */
   if (!flatpak_dir_setup_extra_data (self, state, repo,
                                      ref, rev, token,
                                      flatpak_flags,
@@ -7506,7 +7400,6 @@ flatpak_dir_pull_untrusted_local (FlatpakDir          *self,
                                           &gpg_verify, error))
     return FALSE;
 
-  /* This was verified in the client, but lets do it here too */
   if (!gpg_verify_summary || !gpg_verify)
     return flatpak_fail_error (error, FLATPAK_ERROR_UNTRUSTED, _("Can't pull from untrusted non-gpg verified remote"));
 
@@ -7630,7 +7523,7 @@ flatpak_dir_pull_untrusted_local (FlatpakDir          *self,
                                                                   commitmeta, commitmeta_size,
                                                                   FALSE,
                                                                   g_free, commitmeta));
-      g_steal_pointer (&commitmeta); /* steal into the variant */
+      g_steal_pointer (&commitmeta);
 
       if (!ostree_repo_write_commit_detached_metadata (self->repo, checksum, new_metadata, cancellable, error))
         goto out;
@@ -7802,7 +7695,7 @@ _flatpak_dir_list_refs_for_name (FlatpakDir   *self,
       arch = g_file_info_get_name (child_info);
 
       if (g_file_info_get_file_type (child_info) != G_FILE_TYPE_DIRECTORY ||
-          strcmp (arch, "data") == 0 /* There used to be a data dir here, lets ignore it */)
+          strcmp (arch, "data") == 0 )
         {
           g_clear_object (&child_info);
           continue;
@@ -8017,7 +7910,6 @@ flatpak_dir_get_runtime_app_map (FlatpakDir        *self,
   for (guint i = 0; i < app_refs->len; i++)
     {
       FlatpakDecomposed *app_ref = g_ptr_array_index (app_refs, i);
-      /* deploy v4 guarantees runtime info */
       g_autoptr(GBytes) app_deploy_data = flatpak_dir_get_deploy_data (self, app_ref, 4, NULL, NULL);
       g_autoptr(FlatpakDecomposed) runtime_decomposed = NULL;
       g_autoptr(GPtrArray) runtime_apps = NULL;
@@ -8064,7 +7956,7 @@ flatpak_dir_list_app_refs_with_runtime (FlatpakDir         *self,
     return NULL;
 
   apps = g_hash_table_lookup (*runtime_app_map, runtime_ref);
-  if (apps == NULL) /* unused runtime */
+  if (apps == NULL)
     return g_ptr_array_new_with_free_func ((GDestroyNotify)flatpak_decomposed_unref);
 
   return g_ptr_array_ref (apps);
@@ -8157,7 +8049,7 @@ flatpak_dir_list_app_refs_with_runtime_extension (FlatpakDir        *self,
     return NULL;
 
   apps = g_hash_table_lookup (*extension_app_map, runtime_ext_ref);
-  if (apps == NULL) /* unused extension */
+  if (apps == NULL)
     return g_ptr_array_new_with_free_func ((GDestroyNotify)flatpak_decomposed_unref);
 
   return g_ptr_array_ref (apps);
@@ -8496,9 +8388,6 @@ read_fd (int          fd,
   return TRUE;
 }
 
-/* This is conservative, but lets us avoid escaping most
-   regular Exec= lines, which is nice as that can sometimes
-   cause problems for apps launching desktop files. */
 static gboolean
 need_quotes (const char *str)
 {
@@ -8794,13 +8683,8 @@ export_desktop_file (const char         *app,
                                       (const char * const *) tags, length);
         }
 
-      /* Add a marker so consumers can easily find out that this launches a sandbox */
       g_key_file_set_string (keyfile, G_KEY_FILE_DESKTOP_GROUP, X_FLATPAK_KEY_ID, app);
 
-      /* If the app has been renamed, add its old .desktop filename to
-       * X-Flatpak-RenamedFrom in the new .desktop file, taking care not to
-       * introduce duplicates.
-       */
       if (previous_ids != NULL)
         {
           g_auto(GStrv) renamed_from = g_key_file_get_string_list (keyfile,
@@ -9052,7 +8936,6 @@ rewrite_export_dir (const char         *app,
       if (g_hash_table_contains (visited_children, dent->d_name))
         continue;
 
-      /* Avoid processing the same file again if it was re-created during an export */
       g_hash_table_insert (visited_children, g_strdup (dent->d_name), GINT_TO_POINTER (1));
 
       if (fstatat (source_iter.fd, dent->d_name, &stbuf, AT_SYMLINK_NOFOLLOW) == -1)
@@ -9718,9 +9601,6 @@ apply_extra_data (FlatpakDir   *self,
     {
       /* We pass in self here so that we ensure that we find the runtime in case it only
          exists in this installation (which might be custom) */
-      /* TODO: This is a circular dependency between flatpak-dir (which
-       * deals with a single installation) and flatpak-dir-utils (which
-       * deals with all the installations on the system). */
       runtime_deploy = flatpak_find_deploy_for_ref (flatpak_decomposed_get_ref (runtime_ref), NULL, self, cancellable, error);
       if (runtime_deploy == NULL)
         return FALSE;
@@ -9757,11 +9637,9 @@ apply_extra_data (FlatpakDir   *self,
 
   flatpak_bwrap_add_args (bwrap,
                           "--chdir", "/app/extra",
-                          /* We run as root in the system-helper case, so drop all caps */
                           "--cap-drop", "ALL",
                           NULL);
 
-  /* Run flags which equal flatpak run --sandbox */
   run_flags = (FLATPAK_RUN_FLAG_SANDBOX |
                FLATPAK_RUN_FLAG_NO_SESSION_HELPER |
                FLATPAK_RUN_FLAG_NO_SESSION_BUS_PROXY |
@@ -9990,8 +9868,6 @@ flatpak_dir_check_parental_controls (FlatpakDir    *self,
       return FALSE;
     }
 
-  /* Check the content rating against the parental controls. If the app is
-   * allowed to be installed, return so immediately. */
   repo_installation_allowed = ((self->user && mct_app_filter_is_user_installation_allowed (app_filter)) ||
                                (!self->user && mct_app_filter_is_system_installation_allowed (app_filter)));
 
@@ -10006,10 +9882,6 @@ flatpak_dir_check_parental_controls (FlatpakDir    *self,
       return TRUE;
     }
 
-  /* Otherwise, check polkit to see if the admin is going to allow the user to
-   * override their parental controls policy. We can’t pass any details to this
-   * polkit check, since it could be run by the user or by the system helper,
-   * and non-root users can’t pass details to polkit checks. */
   authority = polkit_authority_get_sync (NULL, error);
   if (authority == NULL)
     return FALSE;
@@ -10034,8 +9906,8 @@ flatpak_dir_check_parental_controls (FlatpakDir    *self,
                                ref);
 
   g_info ("Parental controls policy overridden by polkit for %s", ref);
-#endif  /* USE_SYSTEM_HELPER */
-#endif  /* HAVE_LIBMALCONTENT */
+#endif
+#endif
 
   return TRUE;
 }
@@ -10151,8 +10023,6 @@ flatpak_dir_deploy (FlatpakDir          *self,
     return flatpak_fail_error (error, FLATPAK_ERROR_ALREADY_INSTALLED,
                                _("%s commit %s already installed"), flatpak_decomposed_get_ref (ref), checksum);
 
-  /* If you change how this directory is named, also update
-   * tests/test-extra-data-defang.sh */
   g_autofree char *template = g_strdup_printf (".%s-XXXXXX", checkout_basename);
 
   if (!glnx_mkdtempat (deploy_base_dfd, template, 0755, &tmp_dir_handle, NULL))
@@ -10175,10 +10045,10 @@ flatpak_dir_deploy (FlatpakDir          *self,
 
   options.mode = OSTREE_REPO_CHECKOUT_MODE_USER;
   options.overwrite_mode = OSTREE_REPO_CHECKOUT_OVERWRITE_UNION_FILES;
-  options.enable_fsync = FALSE; /* We checkout to a temp dir and sync before moving it in place */
+  options.enable_fsync = FALSE;
   options.bareuseronly_dirs = TRUE; /* https://github.com/ostreedev/ostree/pull/927 */
   checkoutdirpath = g_file_get_path (checkoutdir);
-  checkoutdir_basename = tmp_dir_handle.path;  /* so checkoutdirpath = deploy_base_dfd / checkoutdir_basename */
+  checkoutdir_basename = tmp_dir_handle.path;
 
   if (subpaths == NULL || *subpaths == NULL)
     {
@@ -10246,7 +10116,6 @@ flatpak_dir_deploy (FlatpakDir          *self,
   if (!glnx_opendirat (deploy_base_dfd, checkoutdir_basename, FALSE, &checkoutdir_dfd, error))
     return FALSE;
 
-  /* Extract any extra data */
   app_files_dfd = flatpak_deploy_get_files_fd (checkoutdir_dfd, NULL, 0, error);
   if (app_files_dfd < 0)
     return FALSE;
@@ -10295,7 +10164,6 @@ flatpak_dir_deploy (FlatpakDir          *self,
               return FALSE;
             }
 
-          /* Fatal if kind/name/arch don't match. Warn for branch mismatch. */
           if (!flatpak_decomposed_equal_except_branch (checkout_ref, commit_ref))
             {
               g_set_error (error, FLATPAK_ERROR, FLATPAK_ERROR_PERMISSION_DENIED,
@@ -10355,10 +10223,6 @@ flatpak_dir_deploy (FlatpakDir          *self,
         return FALSE;
     }
 
-  /* Check the metadata in the commit to make sure it matches the actual
-   * deployed metadata, in case we relied on the one in the commit for
-   * a decision
-   */
   if (!validate_commit_metadata (commit_data, flatpak_decomposed_get_ref (ref),
                                  metadata_contents, metadata_size, error))
     return FALSE;
@@ -10369,7 +10233,6 @@ flatpak_dir_deploy (FlatpakDir          *self,
                                       cancellable, error))
     return FALSE;
 
-  /* Never export any binaries bundled with the app */
   {
     g_autoptr(GError) local_error = NULL;
     glnx_autofd int export_dfd = -1;
@@ -10442,11 +10305,10 @@ flatpak_dir_deploy (FlatpakDir          *self,
             return glnx_throw_errno_prefix (error, "symlinkat(files/etc/resolv.conf)");
         }
 
-      /* Runtime should never export anything */
       if (!glnx_shutil_rm_rf_at (checkoutdir_dfd, "export", cancellable, error))
         return FALSE;
     }
-  else /* is app */
+  else
     {
       g_autofree char *ref_arch = flatpak_decomposed_dup_arch (ref);
       g_autofree char *ref_branch = flatpak_decomposed_dup_branch (ref);
@@ -10508,8 +10370,6 @@ flatpak_dir_deploy (FlatpakDir          *self,
                                              installed_size,
                                              previous_ids);
 
-  /* Check the app is actually allowed to be used by this user. This can block
-   * on getting authorisation. */
   if (!flatpak_dir_check_parental_controls (self, flatpak_decomposed_get_ref (ref),
                                             deploy_data, parental_controls_action_id,
                                             cancellable, error))
@@ -10540,7 +10400,6 @@ flatpak_dir_deploy (FlatpakDir          *self,
   return TRUE;
 }
 
-/* -origin remotes are deleted when the last ref referring to it is undeployed */
 void
 flatpak_dir_prune_origin_remote (FlatpakDir *self,
                                  const char *remote)
@@ -10610,7 +10469,6 @@ flatpak_dir_deploy_install (FlatpakDir        *self,
           if (old_deploy == NULL)
             goto out;
 
-          /* If the old install was from a different remote, remove the ref */
           old_origin = flatpak_deploy_data_get_origin (old_deploy);
           if (strcmp (old_origin, origin) != 0)
             remove_ref_from_remote = g_strdup (old_origin);
@@ -10661,7 +10519,6 @@ flatpak_dir_deploy_install (FlatpakDir        *self,
         goto out;
     }
 
-  /* Remove old ref if the reinstalled was from a different remote */
   if (remove_ref_from_remote != NULL)
     {
       if (!flatpak_dir_remove_ref (self, remove_ref_from_remote, flatpak_decomposed_get_ref (ref), cancellable, error))
@@ -10670,7 +10527,6 @@ flatpak_dir_deploy_install (FlatpakDir        *self,
       flatpak_dir_prune_origin_remote (self, remove_ref_from_remote);
     }
 
-  /* Release lock before doing possibly slow prune */
   glnx_release_lock_file (&lock);
 
   flatpak_dir_cleanup_removed (self, cancellable, NULL);
@@ -10678,16 +10534,12 @@ flatpak_dir_deploy_install (FlatpakDir        *self,
   if (!flatpak_dir_mark_changed (self, error))
     goto out;
 
-  /* Pin runtimes that are installed explicitly rather than pulled as
-   * dependencies so they are not automatically removed. */
   if (pin_on_deploy &&
       !flatpak_dir_config_append_pattern (self, "pinned",
                                           flatpak_decomposed_get_ref (ref),
                                           TRUE, NULL, error))
     goto out;
 
-  /* Save preinstalled refs to keep the data on what is user installed and what
-   * is automatically installed. */
   if (update_preinstalled_on_deploy &&
       !flatpak_dir_config_append_pattern (self, "preinstalled",
                                           flatpak_decomposed_get_ref (ref),
@@ -10774,7 +10626,6 @@ flatpak_dir_deploy_update (FlatpakDir        *self,
         return FALSE;
     }
 
-  /* Release lock before doing possibly slow prune */
   glnx_release_lock_file (&lock);
 
   if (!flatpak_dir_mark_changed (self, error))
@@ -10845,7 +10696,6 @@ rewrite_one_dynamic_launcher (const char *portal_desktop_dir,
       return;
     }
 
-  /* Write it out at the new path */
   desktop_suffix = desktop_name + strlen (old_app_id);
   new_desktop = g_strconcat (new_app_id, desktop_suffix, NULL);
   new_desktop_path = g_build_filename (portal_desktop_dir, new_desktop, NULL);
@@ -10856,7 +10706,6 @@ rewrite_one_dynamic_launcher (const char *portal_desktop_dir,
       return;
     }
 
-  /* Fix symlink */
   link_file = g_file_new_build_filename (g_get_user_data_dir (), "applications", desktop_name, NULL);
   relative_path = g_build_filename ("..", "xdg-desktop-portal", "applications", new_desktop, NULL);
   if (!g_file_delete (link_file, NULL, &local_error) &&
@@ -10874,10 +10723,8 @@ rewrite_one_dynamic_launcher (const char *portal_desktop_dir,
       return;
     }
 
-  /* Delete the old desktop file */
   unlink (desktop_path);
 
-  /* And rename the icon */
   icon_path = g_key_file_get_string (old_key_file, G_KEY_FILE_DESKTOP_GROUP, "Icon", NULL);
   if (icon_path != NULL && g_str_has_prefix (icon_path, portal_icon_dir))
     {
@@ -10952,7 +10799,6 @@ rewrite_dynamic_launchers (FlatpakDecomposed   *ref,
       g_autoptr(GFileInfo) child_info = NULL;
       g_auto(GStrv) previous_ids_sorted = NULL;
 
-      /* Sort by decreasing length so we get the longest prefix below */
       previous_ids_sorted = flatpak_strv_sort_by_length (previous_ids);
 
       while ((child_info = g_file_enumerator_next_file (dir_enum, NULL, &local_error)) != NULL)
@@ -11081,7 +10927,6 @@ flatpak_dir_create_child_repo (FlatpakDir   *self,
     }
   else
     {
-      /* Try to open, but on failure, re-create */
       if (!ostree_repo_open (new_repo, NULL, NULL))
         {
           flatpak_rm_rf (repo_dir, NULL, NULL);
@@ -11092,7 +10937,6 @@ flatpak_dir_create_child_repo (FlatpakDir   *self,
 
   config = ostree_repo_copy_config (new_repo);
 
-  /* Verify that the mode is the expected one; if it isn't, recreate the repo */
   current_mode = g_key_file_get_string (config, "core", "mode", NULL);
   if (current_mode == NULL || g_strcmp0 (current_mode, mode_str) != 0)
     {
@@ -11106,21 +10950,17 @@ flatpak_dir_create_child_repo (FlatpakDir   *self,
       if (!ostree_repo_create (new_repo, mode, NULL, error))
         return NULL;
 
-      /* Reload the repo config */
       g_key_file_free (config);
       config = ostree_repo_copy_config (new_repo);
     }
 
-  /* Ensure the config is updated */
   g_key_file_set_string (config, "core", "parent",
                          flatpak_file_get_path_cached (ostree_repo_get_path (self->repo)));
 
-  /* Copy the min space percent value so it affects the temporary repo too */
   orig_min_free_space_percent = g_key_file_get_value (orig_config, "core", "min-free-space-percent", NULL);
   if (orig_min_free_space_percent)
     g_key_file_set_value (config, "core", "min-free-space-percent", orig_min_free_space_percent);
 
-  /* Copy the min space size value so it affects the temporary repo too */
   orig_min_free_space_size = g_key_file_get_value (orig_config, "core", "min-free-space-size", NULL);
   if (orig_min_free_space_size)
     g_key_file_set_value (config, "core", "min-free-space-size", orig_min_free_space_size);
@@ -11134,8 +10974,6 @@ flatpak_dir_create_child_repo (FlatpakDir   *self,
   if (!ostree_repo_open (repo, NULL, error))
     return NULL;
 
-  /* We don't need to sync the child repos, they are never used for stable storage, and we
-     verify + fsync when importing to stable storage */
   ostree_repo_set_disable_fsync (repo, TRUE);
 
   g_autoptr(GFile) user_cache_dir = flatpak_ensure_user_cache_dir_location (error);
@@ -11352,7 +11190,6 @@ flatpak_dir_install (FlatpakDir          *self,
       is_oci = flatpak_dir_get_remote_oci (self, state->remote_name);
       if (no_pull)
         {
-          /* Do nothing */
         }
       else if (is_oci)
         {
@@ -11528,10 +11365,6 @@ flatpak_dir_install (FlatpakDir          *self,
       if (child_repo_path && !is_revokefs_pull)
         (void) glnx_shutil_rm_rf_at (AT_FDCWD, child_repo_path, NULL, NULL);
 
-      /* In case the app is being renamed, rewrite any launchers made by
-       * xdg-desktop-portal. This has to be done as the user so can't be in the
-       * system helper.
-       */
       if (opt_previous_ids)
         rewrite_dynamic_launchers (ref, opt_previous_ids);
 
@@ -11555,9 +11388,6 @@ flatpak_dir_install (FlatpakDir          *self,
                                        cancellable, error))
         return FALSE;
 
-      /* In case the app is being renamed, rewrite any launchers made by
-       * xdg-desktop-portal.
-       */
       if (opt_previous_ids)
         rewrite_dynamic_launchers (ref, opt_previous_ids);
     }
@@ -11602,7 +11432,6 @@ flatpak_dir_ensure_bundle_remote (FlatpakDir         *self,
   if (metadata == NULL)
     return NULL;
 
-  /* If we rely on metadata (to e.g. print permissions), check it exists before creating the remote */
   if (out_metadata && fp_metadata == NULL)
     {
       flatpak_fail_error (error, FLATPAK_ERROR_INVALID_DATA, "No metadata in bundle header");
@@ -11631,7 +11460,6 @@ flatpak_dir_ensure_bundle_remote (FlatpakDir         *self,
   else
     {
       g_autofree char *id = flatpak_decomposed_dup_id (ref);
-      /* Add a remote for later updates */
       basename = g_file_get_basename (file);
       remote = flatpak_dir_create_origin_remote (self,
                                                  origin,
@@ -11829,8 +11657,6 @@ flatpak_dir_install_bundle (FlatpakDir         *self,
       g_autoptr(GKeyFile) new_config = NULL;
       g_autoptr(GError) local_error = NULL;
 
-      /* The pull succeeded, and this is an update. So, we need to update the repo config
-         if anything changed */
       if (!ostree_repo_remote_get_url (self->repo,
                                        remote,
                                        &old_url,
@@ -11906,7 +11732,6 @@ flatpak_dir_needs_update_for_commit_and_subpaths (FlatpakDir        *self,
 
   g_assert (target_commit != NULL);
 
-  /* Never update from disabled remotes */
   if (!ostree_repo_remote_get_url (self->repo, remote, &url, NULL))
     return FALSE;
 
@@ -11918,45 +11743,36 @@ flatpak_dir_needs_update_for_commit_and_subpaths (FlatpakDir        *self,
   if (deploy_data != NULL)
     old_subpaths = flatpak_deploy_data_get_subpaths (deploy_data);
   else
-    old_subpaths = g_new0 (const char *, 1); /* Empty strv == all subpaths*/
+    old_subpaths = g_new0 (const char *, 1);
 
   if (opt_subpaths)
     subpaths = opt_subpaths;
   else
     subpaths = old_subpaths;
 
-  /* Not deployed => need update */
   if (deploy_data == NULL)
     return TRUE;
 
-  /* If masked, don't update */
   if (flatpak_dir_ref_is_masked (self, flatpak_decomposed_get_ref (ref)))
     return FALSE;
 
   extension_of = flatpak_deploy_data_get_extension_of (deploy_data);
-  /* If the main ref is masked, don't update extensions of it (like .Locale or .Debug) */
   if (extension_of && flatpak_dir_ref_is_masked (self, extension_of))
     return FALSE;
 
   installed_commit = flatpak_deploy_data_get_commit (deploy_data);
   installed_alt_id = flatpak_deploy_data_get_alt_id (deploy_data);
 
-  /* Different target commit than deployed => update */
   if (g_strcmp0 (target_commit, installed_commit) != 0 &&
       g_strcmp0 (target_commit, installed_alt_id) != 0)
     return TRUE;
 
-  /* target commit is the same as current, but maybe something else that is different? */
-
-  /* Same commit, but different subpaths => update */
   if (!_g_strv_equal0 (subpaths, old_subpaths))
     return TRUE;
 
-  /* Same subpaths and commit, no need to update */
   return FALSE;
 }
 
-/* This is called by the old-school non-transaction flatpak_installation_update, so doesn't do a lot. */
 char *
 flatpak_dir_check_for_update (FlatpakDir               *self,
                               FlatpakRemoteState       *state,
@@ -11977,7 +11793,7 @@ flatpak_dir_check_for_update (FlatpakDir               *self,
         {
           g_set_error (error, FLATPAK_ERROR, FLATPAK_ERROR_ALREADY_INSTALLED,
                        _("%s already installed"), flatpak_decomposed_get_ref (ref));
-          return NULL; /* No update, because nothing to update to */
+          return NULL;
         }
     }
   else
@@ -12029,7 +11845,6 @@ flatpak_dir_update (FlatpakDir                           *self,
   g_autofree const char **old_subpaths = NULL;
   gboolean is_oci;
 
-  /* This is calculated in check_for_update */
   g_assert (commit != NULL);
 
   flatpak_flags = FLATPAK_PULL_FLAGS_DOWNLOAD_EXTRA_DATA;
@@ -12055,7 +11870,7 @@ flatpak_dir_update (FlatpakDir                           *self,
     return FALSE;
 
   if (*url == 0)
-    return TRUE; /* Empty URL => disabled */
+    return TRUE;
 
   is_oci = flatpak_dir_get_remote_oci (self, state->remote_name);
 
@@ -12085,7 +11900,6 @@ flatpak_dir_update (FlatpakDir                           *self,
 
       if (no_pull)
         {
-          /* Nothing to do here */
         }
       else if (is_oci)
         {
@@ -12122,8 +11936,6 @@ flatpak_dir_update (FlatpakDir                           *self,
         }
       else
         {
-          /* First try to update using revokefs-fuse codepath. If it fails, try to update using a
-           * temporary child-repo. Read flatpak_dir_install for more details on using revokefs-fuse */
           g_autofree gchar *src_dir = NULL;
           g_autofree gchar *mnt_dir = NULL;
           g_autoptr(GError) local_error = NULL;
@@ -12234,10 +12046,6 @@ flatpak_dir_update (FlatpakDir                           *self,
       if (child_repo_path && !is_revokefs_pull)
         (void) glnx_shutil_rm_rf_at (AT_FDCWD, child_repo_path, NULL, NULL);
 
-      /* In case the app is being renamed, rewrite any launchers made by
-       * xdg-desktop-portal. This has to be done as the user so can't be in the
-       * system helper.
-       */
       if (opt_previous_ids)
         rewrite_dynamic_launchers (ref, opt_previous_ids);
 
@@ -12271,9 +12079,6 @@ flatpak_dir_update (FlatpakDir                           *self,
                                       cancellable, error))
         return FALSE;
 
-      /* In case the app is being renamed, rewrite any launchers made by
-       * xdg-desktop-portal.
-       */
       if (opt_previous_ids)
         rewrite_dynamic_launchers (ref, opt_previous_ids);
     }
@@ -12323,8 +12128,6 @@ flatpak_dir_uninstall (FlatpakDir                 *self,
   if (deploy_data == NULL)
     return FALSE;
 
-  /* Note: the origin remote usually exists but it's not guaranteed (the user
-   * could have run remote-delete --force) */
   repository = flatpak_deploy_data_get_origin (deploy_data);
   if (repository == NULL)
     return FALSE;
@@ -12334,7 +12137,6 @@ flatpak_dir_uninstall (FlatpakDir                 *self,
       g_autoptr(GHashTable) runtime_app_map = NULL;
       g_autoptr(GPtrArray) blocking = NULL;
 
-      /* Look for apps that need this runtime */
       blocking = flatpak_dir_list_app_refs_with_runtime (self, &runtime_app_map, ref, cancellable, error);
       if (blocking == NULL)
         return FALSE;
@@ -12571,7 +12373,7 @@ flatpak_dir_list_deployed (FlatpakDir        *self,
   if (!dir_enum)
     {
       if (g_error_matches (my_error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND))
-        ret = TRUE; /* Success, but empty */
+        ret = TRUE;
       else
         g_propagate_error (error, g_steal_pointer (&my_error));
       goto out;
@@ -12687,9 +12489,6 @@ flatpak_dir_undeploy (FlatpakDir        *self,
       g_auto(GStrv) deployed_ids = NULL;
       const char *some_deployment;
 
-      /* We're removing the active deployment, start by repointing that
-         to another deployment if one exists */
-
       if (!flatpak_dir_list_deployed (self, ref,
                                       &deployed_ids,
                                       cancellable, error))
@@ -12737,9 +12536,6 @@ flatpak_dir_undeploy (FlatpakDir        *self,
         }
 
       retry++;
-
-      /* Destination already existed, move that aside, as we want to use the exact
-       * removed dirname for the latest undeployed version */
 
       tmpname = g_strdup_printf ("%s-XXXXXX", dirname);
       glnx_gen_temp_name (tmpname);
@@ -13021,7 +12817,6 @@ flatpak_dir_prune (FlatpakDir   *self,
   if (!flatpak_dir_ensure_repo (self, cancellable, error))
     goto out;
 
-  /* This could remove objects, so take an exclusive repo lock */
   if (!flatpak_dir_repo_lock (self, &lock, LOCK_EX | LOCK_NB, cancellable, &lock_error))
     {
       /* If we can't get an exclusive lock, don't block for a long time. Eventually
@@ -13160,7 +12955,6 @@ flatpak_dir_get_if_deployed (FlatpakDir        *self,
   if (g_file_query_file_type (deploy_dir, G_FILE_QUERY_INFO_NONE, cancellable) == G_FILE_TYPE_DIRECTORY)
     return g_steal_pointer (&deploy_dir);
 
-  /* Maybe it was removed but is still living? */
   if (checksum != NULL)
     {
       g_autoptr(GFile) removed_dir = flatpak_dir_get_removed_dir (self);
@@ -13228,7 +13022,6 @@ remote_filter_load (GFile *path, GError **error)
   g_autoptr(GRegex) allow_refs = NULL;
   g_autoptr(GRegex) deny_refs = NULL;
 
-  /* Save mtime before loading to avoid races */
   if (!get_mtime (path, &mtime, NULL, error))
     {
       glnx_prefix_error (error, _("Failed to load filter '%s'"), flatpak_file_get_path_cached (path));
@@ -13297,10 +13090,9 @@ flatpak_dir_lookup_remote_filter (FlatpakDir *self,
       GTimeVal mtime;
 
       if (!g_file_equal (filter->path, filter_file))
-        filter = NULL; /* New path, reload */
+        filter = NULL;
       else if ((now - filter->last_mtime_check) > (1000 * (FILTER_MTIME_CHECK_TIMEOUT_MSEC)))
         {
-          /* Fall back to backup copy if remote filter disappears */
           handled_fallback = TRUE;
           if (!g_file_query_exists (filter_file, NULL))
             {
@@ -13313,7 +13105,7 @@ flatpak_dir_lookup_remote_filter (FlatpakDir *self,
           if (!get_mtime (filter_file, &mtime, NULL, NULL) ||
               mtime.tv_sec != filter->mtime.tv_sec ||
               mtime.tv_usec != filter->mtime.tv_usec)
-            filter = NULL; /* Different mtime, reload */
+            filter = NULL;
         }
     }
 
@@ -13332,7 +13124,6 @@ flatpak_dir_lookup_remote_filter (FlatpakDir *self,
   if (filter) /* This is outside the lock, but we already copied the returned data, and we're not dereferencing filter */
     return TRUE;
 
-  /* Fall back to backup copy if remote filter disappears */
   if (!handled_fallback && !g_file_query_exists (filter_file, NULL))
     {
       g_autofree char *basename = g_strconcat (name, ".filter", NULL);
@@ -13411,7 +13202,6 @@ flatpak_dir_lookup_cached_summary (FlatpakDir *self,
       if ((now - summary->time) / G_USEC_PER_SEC < SUMMARY_CACHE_TIMEOUT_SEC &&
           strcmp (url, summary->url) == 0)
         {
-          /* g_info ("Using cached summary for remote %s", name); */
           *bytes_out = g_bytes_ref (summary->bytes);
           if (bytes_sig_out)
             {
@@ -13422,12 +13212,10 @@ flatpak_dir_lookup_cached_summary (FlatpakDir *self,
             }
           res = TRUE;
 
-          /* Bump the cache expiry time */
           summary->time = now;
         }
       else
         {
-          /* Timed out or URL has changed; remove the entry */
           g_hash_table_remove (self->summary_cache, name);
           res = FALSE;
         }
@@ -13447,13 +13235,11 @@ flatpak_dir_cache_summary (FlatpakDir *self,
 {
   CachedSummary *summary;
 
-  /* No sense caching the summary if there isn't one */
   if (!bytes)
     return;
 
   G_LOCK (cache);
 
-  /* This was already initialized in the cache-miss lookup */
   g_assert (self->summary_cache != NULL);
 
   summary = cached_summary_new (bytes, bytes_sig, name, url);
@@ -13604,7 +13390,6 @@ flatpak_dir_gc_cached_digested_summaries (FlatpakDir   *self,
       if (dent == NULL)
         break;
 
-      /* Cached are regular file named "${remote-name}-${arch}-${sha256}.sub", ignore anything else */
       if (dent->d_type != DT_REG ||
           !g_str_has_prefix (dent->d_name, prefix) ||
           !g_str_has_suffix (dent->d_name, ".sub"))
@@ -13615,7 +13400,6 @@ flatpak_dir_gc_cached_digested_summaries (FlatpakDir   *self,
       if (arch_end == NULL)
         continue;
 
-      /* Keep the latest subsummary for each remote-name + arch so we can use it for deltas */
       if (fstatat (iter.fd, dent->d_name, &stbuf, AT_SYMLINK_NOFOLLOW) == -1)
         {
           glnx_set_error_from_errno (error);
@@ -13642,7 +13426,7 @@ flatpak_dir_gc_cached_digested_summaries (FlatpakDir   *self,
           new_data->mtime = stbuf.st_mtime;
           g_hash_table_insert (cached_data_for_arch, g_steal_pointer (&arch), new_data);
         }
-      else /* stbuf.st_mtime <= old_data->mtime */
+      else
         {
           if (stbuf.st_mtime < old_data->mtime &&
               strcmp (dont_prune_file, dent->d_name) != 0 &&
@@ -14052,8 +13836,6 @@ flatpak_dir_remote_fetch_summary_index (FlatpakDir   *self,
       if (dl_index == NULL)
         return FALSE;
 
-      /* If the downloaded index is the same as the cached one we need not re-download or
-       * re-verify, just use the cache (which we verified before) */
       if (cached_index != NULL && g_bytes_equal (cached_index, dl_index))
         {
           index = g_steal_pointer (&cached_index);
@@ -14101,14 +13883,12 @@ flatpak_dir_remote_fetch_summary_index (FlatpakDir   *self,
       if (gpg_verify_summary)
         g_assert (index_sig != NULL);
 
-      /* Update cache on disk if we downloaded anything, but never cache for file: repos */
       if (used_download && !is_local &&
           !flatpak_dir_remote_save_cached_summary (self, name_or_uri, ".idx", ".idx.sig",
                                                    index, index_sig, cancellable, error))
         return FALSE;
     }
 
-  /* Cache in memory */
   if (!is_local && !only_cached)
     {
       g_autofree char *cache_key = g_strconcat ("index-", name_or_uri, NULL);
@@ -14158,12 +13938,11 @@ flatpak_dir_remote_fetch_indexed_summary (FlatpakDir   *self,
 
   subsummary_info = var_subsummary_from_gvariant (subsummary_info_v);
   checksum_bytes = var_subsummary_peek_checksum (subsummary_info, &checksum_bytes_len);
-  g_assert (checksum_bytes_len == OSTREE_SHA256_DIGEST_LEN); /* We verified this when scanning index */
+  g_assert (checksum_bytes_len == OSTREE_SHA256_DIGEST_LEN);
   checksum = ostree_checksum_from_bytes (checksum_bytes);
 
   is_local = g_str_has_prefix (url, "file:");
 
-  /* No in-memory caching for local files */
   if (!is_local)
     {
       if (flatpak_dir_lookup_cached_summary (self, out_summary, NULL, checksum, url))
@@ -14172,25 +13951,21 @@ flatpak_dir_remote_fetch_indexed_summary (FlatpakDir   *self,
 
   cache_name = g_strconcat (name_or_uri, "-", arch, "-", checksum, NULL);
 
-  /* First look for an on-disk cache */
   if (!flatpak_dir_remote_load_cached_summary (self, cache_name, checksum, ".sub", NULL,
                                                &summary, NULL, cancellable, &cache_error))
     {
       g_autofree char *old_checksum = NULL;
       g_autoptr(GBytes) old_summary = NULL;
 
-      /* Else fetch it */
       if (only_cached)
         {
           g_propagate_error (error, g_steal_pointer (&cache_error));
           return FALSE;
         }
 
-      /* Warn if the on-disk cache is corrupt; perhaps the write was interrupted? */
       if (g_error_matches (cache_error, FLATPAK_ERROR, FLATPAK_ERROR_INVALID_DATA))
         g_warning ("%s", cache_error->message);
 
-      /* Look for first applicable deltas */
       VarArrayofChecksumRef history = var_subsummary_get_history (subsummary_info);
       gsize history_len = var_arrayof_checksum_get_length (history);
       for (gsize i = 0; i < history_len; i++)
@@ -14262,7 +14037,6 @@ flatpak_dir_remote_fetch_indexed_summary (FlatpakDir   *self,
             return flatpak_fail_error (error, FLATPAK_ERROR_INVALID_DATA, _("Invalid checksum for indexed summary %s for remote '%s'"), checksum, name_or_uri);
         }
 
-      /* Save to disk */
       if (!is_local)
         {
           if (!flatpak_dir_remote_save_cached_summary (self, cache_name, ".sub", NULL,
@@ -14278,7 +14052,6 @@ flatpak_dir_remote_fetch_indexed_summary (FlatpakDir   *self,
   else
     g_info ("Loaded indexed summary file %s from cache for remote ‘%s’", checksum, name_or_uri);
 
-  /* Cache in memory */
   if (!is_local && !only_cached)
     flatpak_dir_cache_summary (self, summary, NULL, checksum, url);
 
@@ -14348,7 +14121,6 @@ _flatpak_dir_get_remote_state (FlatpakDir   *self,
     {
       if (opt_summary_sig)
         {
-          /* If specified, must be valid signature */
           g_autoptr(OstreeGpgVerifyResult) gpg_result =
             ostree_repo_verify_summary (self->repo,
                                         state->remote_name,
@@ -14376,7 +14148,6 @@ _flatpak_dir_get_remote_state (FlatpakDir   *self,
       got_summary = TRUE;
     }
 
-  /* First try the memory cache. Note: No in-memory caching for local files. */
   if (!is_local)
     {
       if (!got_summary)
@@ -14394,7 +14165,6 @@ _flatpak_dir_get_remote_state (FlatpakDir   *self,
         }
     }
 
-  /* Then look for an indexed summary on disk/network */
   if (!got_summary)
     {
       g_autoptr(GError) local_error = NULL;
@@ -14409,7 +14179,6 @@ _flatpak_dir_get_remote_state (FlatpakDir   *self,
           if (!g_error_matches (local_error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND) &&
               !g_error_matches (local_error, FLATPAK_ERROR, FLATPAK_ERROR_NOT_CACHED))
             {
-              /* We got an error other than not-found, assume we're indexed but there is some network error */
               got_summary = TRUE;
               if (optional && !g_cancellable_is_cancelled (cancellable))
                 {
@@ -14427,7 +14196,6 @@ _flatpak_dir_get_remote_state (FlatpakDir   *self,
 
   if (!got_summary)
     {
-      /* No index, fall back to full summary */
       g_autoptr(GError) local_error = NULL;
 
       if (flatpak_dir_remote_fetch_summary (self, remote_or_uri, only_cached, &summary_bytes, &summary_sig_bytes,
@@ -14486,12 +14254,12 @@ _flatpak_dir_get_remote_state (FlatpakDir   *self,
           dash = strchr (name, '-');
           subsummary_arch = dash == NULL ? name : dash + 1;
 
-          if (dash == NULL) /* No subset */
+          if (dash == NULL)
             {
               if (require_subset != NULL)
                 continue;
             }
-          else /* Subset */
+          else
             {
               if (require_subset == NULL)
                 continue;
@@ -14533,7 +14301,7 @@ _flatpak_dir_get_remote_state (FlatpakDir   *self,
       state->default_token_type = 1;
     }
 
-  if (state->summary != NULL || state->index != NULL) /* In the optional case we might not have a summary */
+  if (state->summary != NULL || state->index != NULL)
     {
       VarMetadataRef meta = flatpak_remote_state_get_main_metadata (state);
       VarVariantRef res;
@@ -14556,13 +14324,6 @@ flatpak_dir_get_remote_state (FlatpakDir   *self,
   return _flatpak_dir_get_remote_state (self, remote, FALSE, FALSE, only_cached, FALSE, NULL, NULL, cancellable, error);
 }
 
-/* This is an alternative way to get the state where the summary is
- * from elsewhere. It is mainly used by the system-helper where the
- * summary is from the user-mode part which downloaded an update
- *
- * It will verify the summary if a signature is passed in, but not
- * otherwise.
- **/
 FlatpakRemoteState *
 flatpak_dir_get_remote_state_for_summary (FlatpakDir   *self,
                                           const char   *remote,
@@ -14585,14 +14346,6 @@ flatpak_dir_get_remote_state_for_index (FlatpakDir   *self,
   return _flatpak_dir_get_remote_state (self, remote, FALSE, FALSE, FALSE, TRUE, opt_index, opt_index_sig, cancellable, error);
 }
 
-/* This is an alternative way to get the remote state that doesn't
- * error out if the summary or metadata is not available.
- * For example, we want to be able to update an app even when
- * we can't talk to the main repo, but there is a local (p2p/sdcard)
- * source for apps, and we want to be able to deploy a ref without pulling it,
- * e.g. because we are installing with FLATPAK_INSTALL_FLAGS_NO_PULL, and we
- * already pulled it out of band beforehand.
- */
 FlatpakRemoteState *
 flatpak_dir_get_remote_state_optional (FlatpakDir   *self,
                                        const char   *remote,
@@ -14604,8 +14357,6 @@ flatpak_dir_get_remote_state_optional (FlatpakDir   *self,
 }
 
 
-/* This doesn't do any i/o at all, just keeps track of the local details like
-   remote and collection-id. Useful when doing no-pull operations */
 FlatpakRemoteState *
 flatpak_dir_get_remote_state_local_only (FlatpakDir   *self,
                                          const char   *remote,
@@ -14657,7 +14408,7 @@ populate_hash_table_from_refs_map (GHashTable         *ret_all_refs,
             {
               guint64 *old_timestamp = value;
               if (*old_timestamp >= timestamp)
-                continue; /* New timestamp is older, skip this commit */
+                continue;
             }
 
           new_timestamp = g_memdup2 (&timestamp, sizeof (guint64));
@@ -14707,7 +14458,7 @@ populate_hash_table_from_image_collection (GHashTable             *ret_all_refs,
             {
               guint64 *old_timestamp = value;
               if (*old_timestamp >= timestamp)
-                continue; /* New timestamp is older, skip this commit */
+                continue;
             }
 
           new_timestamp = g_memdup2 (&timestamp, sizeof (guint64));
@@ -14736,26 +14487,20 @@ flatpak_dir_list_all_remote_refs (FlatpakDir         *self,
   VarRefMapRef ref_map;
   VarVariantRef v;
 
-  /* This is  ref->commit */
   ret_all_refs = g_hash_table_new_full ((GHashFunc)flatpak_decomposed_hash, (GEqualFunc)flatpak_decomposed_equal, (GDestroyNotify)flatpak_decomposed_unref, g_free);
 
   if (state->index != NULL)
     {
-      /* We're online, so report only the refs from the summary */
       GLNX_HASH_TABLE_FOREACH_KV (state->subsummaries, const char *, arch, GVariant *, subsummary)
         {
           summary = var_summary_from_gvariant (subsummary);
           ref_map = var_summary_get_ref_map (summary);
 
-          /* NOTE: collection id is NULL here not state->collection_id, see the
-           * note on flatpak_decomposed_get_collection_id()
-           */
-          populate_hash_table_from_refs_map (ret_all_refs, NULL, ref_map, NULL /* collection id */, state);
+          populate_hash_table_from_refs_map (ret_all_refs, NULL, ref_map, NULL , state);
         }
     }
   else if (state->summary != NULL)
     {
-      /* We're online, so report only the refs from the summary */
       const char *main_collection_id = NULL;
 
       summary = var_summary_from_gvariant (state->summary);
@@ -14786,8 +14531,6 @@ flatpak_dir_list_all_remote_refs (FlatpakDir         *self,
             }
         }
 
-      /* refs that match the main collection-id,
-         NOTE: We only set collection id if this is a file: uri remote */
       ref_map = var_summary_get_ref_map (summary);
       populate_hash_table_from_refs_map (ret_all_refs, NULL, ref_map, main_collection_id, state);
     }
@@ -14820,7 +14563,6 @@ flatpak_dir_list_all_remote_refs (FlatpakDir         *self,
         }
     }
 
-  /* If no sideloaded refs, might as well return the summary error if set */
   if (g_hash_table_size (ret_all_refs) == 0 &&
       !flatpak_remote_state_ensure_summary (state, error))
     return FALSE;
@@ -14835,7 +14577,7 @@ find_matching_refs (GHashTable           *refs,
                     const char           *opt_name,
                     const char           *opt_branch,
                     const char           *opt_default_branch,
-                    const char          **valid_arches, /* NULL => any arch */
+                    const char          **valid_arches,
                     const char           *opt_default_arch,
                     FlatpakKinds          kinds,
                     FindMatchingRefsFlags flags,
@@ -14900,13 +14642,10 @@ find_matching_refs (GHashTable           *refs,
       g_ptr_array_add (matched_refs, flatpak_decomposed_ref (ref));
     }
 
-  /* Don't show fuzzy matches if we found at least one exact name match, and
-   * enforce the default arch/branch */
   if (found_exact_name_match || found_default_arch_match || found_default_branch_match)
     {
       guint i;
 
-      /* Walk through the array backwards so we can safely remove */
       for (i = matched_refs->len; i > 0; i--)
         {
           FlatpakDecomposed *matched_ref = g_ptr_array_index (matched_refs, i - 1);
@@ -14966,7 +14705,7 @@ find_matching_ref (GHashTable  *refs,
                    const char  *name,
                    const char  *opt_branch,
                    const char  *opt_default_branch,
-                   const char **valid_arches, /* NULL => any arch */
+                   const char **valid_arches,
                    const char  *opt_default_arch,
                    FlatpakKinds kinds,
                    GError     **error)
@@ -14987,7 +14726,6 @@ find_matching_ref (GHashTable  *refs,
 
   if (valid_arches != NULL)
     {
-      /* Filter by valid, arch. We stop at the first arch (in prio order) that has a match */
       for (int i = 0; valid_arches[i] != NULL; i++)
         {
           const char *arch = valid_arches[i];
@@ -15029,9 +14767,6 @@ flatpak_dir_get_remote_collection_id (FlatpakDir *self,
   return collection_id;
 }
 
-/* This tries to find all available refs based on the specified name/arch/branch
- * triplet from  a remote. If arch is not specified, matches only on compatible arches.
-*/
 GPtrArray *
 flatpak_dir_find_remote_refs (FlatpakDir           *self,
                               FlatpakRemoteState   *state,
@@ -15069,7 +14804,6 @@ flatpak_dir_find_remote_refs (FlatpakDir           *self,
   if (matched_refs == NULL)
     return NULL;
 
-  /* If we can't match anything and we had an error downloading (offline?), report that as its more helpful */
   if (matched_refs->len == 0 && state->summary_fetch_error)
     {
       g_propagate_error (error, g_error_copy (state->summary_fetch_error));
@@ -15128,9 +14862,6 @@ find_ref_for_refs_set (GHashTable   *refs,
   return NULL;
 }
 
-/* This tries to find a single ref based on the specified name/arch/branch
- * triplet from  a remote. If arch is not specified, matches only on compatible arches.
-*/
 FlatpakDecomposed *
 flatpak_dir_find_remote_ref (FlatpakDir   *self,
                              FlatpakRemoteState *state,
@@ -15146,7 +14877,6 @@ flatpak_dir_find_remote_ref (FlatpakDir   *self,
   g_autoptr(GHashTable) remote_refs = NULL;
   g_autoptr(GError) my_error = NULL;
 
-  /* Avoid work if the entire ref was specified */
   if (opt_branch != NULL && opt_arch != NULL && (kinds == FLATPAK_KINDS_APP || kinds == FLATPAK_KINDS_RUNTIME))
     return flatpak_decomposed_new_from_parts (kinds, name, opt_arch, opt_branch, error);
 
@@ -15312,9 +15042,6 @@ flatpak_dir_get_all_installed_refs (FlatpakDir  *self,
   return g_steal_pointer (&local_refs);
 }
 
-/* This tries to find a all installed refs based on the specified name/arch/branch
- * triplet. Matches on all arches.
-*/
 GPtrArray *
 flatpak_dir_find_installed_refs (FlatpakDir           *self,
                                  const char           *opt_name,
@@ -15326,7 +15053,7 @@ flatpak_dir_find_installed_refs (FlatpakDir           *self,
 {
   g_autoptr(GHashTable) local_refs = NULL;
   g_autoptr(GPtrArray) matched_refs = NULL;
-  const char **valid_arches = NULL; /* List all installed arches if unspecified */
+  const char **valid_arches = NULL;
   const char *opt_arches[] = {opt_arch, NULL};
 
   if (opt_arch != NULL)
@@ -15339,9 +15066,9 @@ flatpak_dir_find_installed_refs (FlatpakDir           *self,
   matched_refs = find_matching_refs (local_refs,
                                      opt_name,
                                      opt_branch,
-                                     NULL, /* default branch */
+                                     NULL,
                                      valid_arches,
-                                     NULL, /* default arch */
+                                     NULL,
                                      kinds,
                                      flags,
                                      error);
@@ -15351,10 +15078,6 @@ flatpak_dir_find_installed_refs (FlatpakDir           *self,
   return g_steal_pointer (&matched_refs);
 }
 
-/* This tries to find a single ref based on the specified name/arch/branch
- * triplet. This matches on all (installed) arches, but defaults to the primary
- * arch if that is installed. Otherwise, ambiguity is an error.
-*/
 FlatpakDecomposed *
 flatpak_dir_find_installed_ref (FlatpakDir   *self,
                                 const char   *opt_name,
@@ -15366,7 +15089,7 @@ flatpak_dir_find_installed_ref (FlatpakDir   *self,
   g_autoptr(FlatpakDecomposed) local_ref = NULL;
   g_autoptr(GHashTable) local_refs = NULL;
   g_autoptr(GError) my_error = NULL;
-  const char **valid_arches = NULL; /* All are valid unless specified in opt_arch */
+  const char **valid_arches = NULL;
   const char *default_arch = flatpak_get_arch ();
   const char *opt_arches[] = {opt_arch, NULL};
 
@@ -15504,8 +15227,6 @@ flatpak_dir_new_full (GFile *path, gboolean user, DirExtraData *extra_data)
 FlatpakDir *
 flatpak_dir_new (GFile *path, gboolean user)
 {
-  /* We are only interested on extra data for system-wide installations, in which
-     case we use _new_full() directly, so here we just call it passing NULL */
   return flatpak_dir_new_full (path, user, NULL);
 }
 
@@ -15533,7 +15254,6 @@ flatpak_dir_get_system_default (void)
   return flatpak_dir_new_full (path, FALSE, extra_data);
 }
 
-/* This figures out if it is a user or system dir automatically */
 FlatpakDir *
 flatpak_dir_get_by_path (GFile *path)
 {
@@ -15553,11 +15273,6 @@ flatpak_dir_get_by_path (GFile *path)
             }
         }
     }
-
-  /* If its not configured as a system installation it will not have
-     an installation id and we can't use the system helper, so assume
-     user (and fail later with permission issues if its not owned by
-     the caller) */
 
   return flatpak_dir_new (path, TRUE);
 }
@@ -15700,7 +15415,6 @@ flatpak_dir_get_remote_title (FlatpakDir *self,
 static const char *
 canonical_filter (const char *filter)
 {
-  /* Canonicalize "no filter", to NULL (empty means the same) */
   if (filter && *filter == 0)
     return NULL;
   return filter;
@@ -15716,7 +15430,6 @@ flatpak_dir_compare_remote_filter (FlatpakDir *self,
   return g_strcmp0 (current_filter, canonical_filter (filter)) == 0;
 }
 
-/* returns the canonical form */
 char *
 flatpak_dir_get_remote_filter (FlatpakDir *self,
                                const char *remote_name)
@@ -15921,7 +15634,7 @@ flatpak_dir_get_remote_disabled (FlatpakDir *self,
         }
 
       if (*url == 0)
-        return TRUE; /* Empty URL => disabled */
+        return TRUE;
     }
 
   return FALSE;
@@ -15997,7 +15710,6 @@ cmp_remote (gconstpointer a,
   if (prio_b != prio_a)
     return prio_b - prio_a;
 
-  /* Ensure we have a well-defined order for same prio */
   return strcmp (a_name, b_name);
 }
 
@@ -16013,7 +15725,6 @@ origin_remote_matches (OstreeRepo *repo,
   gboolean noenumerate;
   gboolean real_gpg_verify;
 
-  /* Must match url */
   if (url == NULL)
     return FALSE;
 
@@ -16023,7 +15734,6 @@ origin_remote_matches (OstreeRepo *repo,
   if (g_strcmp0 (url, real_url) != 0)
     return FALSE;
 
-  /* Must be noenumerate */
   if (!ostree_repo_get_remote_boolean_option (repo, remote_name,
                                               "xa.noenumerate",
                                               FALSE, &noenumerate,
@@ -16040,7 +15750,6 @@ origin_remote_matches (OstreeRepo *repo,
       real_gpg_verify != gpg_verify)
     return FALSE;
 
-  /* Must match main-ref */
   if (ostree_repo_get_remote_option (repo, remote_name,
                                      "xa.main-ref",
                                      NULL, &real_main_ref,
@@ -16282,12 +15991,10 @@ flatpak_dir_create_remote_for_ref_file (FlatpakDir         *self,
       return FALSE;
     }
 
-  /* First try to reuse existing remote */
   remote = flatpak_dir_find_remote_by_uri (self, url);
 
   if (remote == NULL)
     {
-      /* title is NULL because the title from the ref file is the title of the app not the remote */
       remote = flatpak_dir_create_origin_remote (self, url, name, NULL, flatpak_decomposed_get_ref (ref),
                                                  gpg_data, collection_id, NULL, NULL, error);
       if (remote == NULL)
@@ -16377,7 +16084,7 @@ flatpak_dir_list_remotes (FlatpakDir   *self,
     res = ostree_repo_remote_list (self->repo, NULL);
 
   if (res == NULL)
-    res = g_new0 (char *, 1); /* Return empty array, not error */
+    res = g_new0 (char *, 1);
 
   qsort_r (res, g_strv_length (res), sizeof (char *), cmp_remote, self);
 
@@ -16516,7 +16223,6 @@ flatpak_dir_remove_remote (FlatpakDir   *self,
         }
     }
 
-  /* Remove all refs */
   g_hash_table_iter_init (&hash_iter, refs);
   while (g_hash_table_iter_next (&hash_iter, &key, NULL))
     {
@@ -16660,7 +16366,6 @@ flatpak_dir_modify_remote (FlatpakDir   *self,
   else
     url = g_key_file_get_string (config, group, "url", NULL);
 
-  /* No url => disabled */
   if (url == NULL)
     url = g_strdup ("");
 
@@ -16669,7 +16374,6 @@ flatpak_dir_modify_remote (FlatpakDir   *self,
 
   old_config = ostree_repo_copy_config (self->repo);
 
-  /* Add it if its not there yet */
   if (!ostree_repo_remote_change (self->repo, NULL,
                                   OSTREE_REPO_REMOTE_CHANGE_ADD_IF_NOT_EXISTS,
                                   remote_name,
@@ -16686,7 +16390,6 @@ flatpak_dir_modify_remote (FlatpakDir   *self,
   filter_path = g_key_file_get_value (new_config, group, "xa.filter", NULL);
   if (filter_path && *filter_path && g_file_test (filter_path, G_FILE_TEST_EXISTS))
     {
-      /* Make a backup filter copy in case it goes away later */
       g_autofree char *filter_name = g_strconcat (remote_name, ".filter", NULL);
       g_autoptr(GFile) filter_file = g_file_new_for_path (filter_path);
       g_autoptr(GFile) filter_copy = flatpak_build_file (self->basedir, "repo", filter_name, NULL);
@@ -16745,8 +16448,6 @@ flatpak_dir_modify_remote (FlatpakDir   *self,
 out:
   if (!res)
     {
-      /* Roll back the changes. Ideally they would be atomic, because if the
-       * program terminates before we roll back, we end up in a broken state */
       ostree_repo_write_config (self->repo, old_config, NULL);
       ostree_repo_reload_config (self->repo, NULL, NULL);
     }
@@ -16859,9 +16560,6 @@ flatpak_dir_update_remote_configuration_for_state (FlatpakDir         *self,
                                                    GCancellable       *cancellable,
                                                    GError            **error)
 {
-  /* We only support those configuration parameters that can
-     be set in the server when building the repo (see the
-     flatpak_repo_set_* () family of functions) */
   static const char *const supported_params[] = {
     "xa.title",
     "xa.comment",
@@ -16917,8 +16615,6 @@ flatpak_dir_update_remote_configuration_for_state (FlatpakDir         *self,
 
                       gpg_keys = g_bytes_new (gpg_data, gpg_size);
 
-                      /* We store the hash so that we can detect when things changed or not
-                         instead of re-importing the key over-and-over */
                       g_ptr_array_add (updated_params, g_strdup ("xa.gpg-keys-hash"));
                       g_ptr_array_add (updated_params, g_steal_pointer (&gpg_data_checksum));
                     }
@@ -17000,7 +16696,6 @@ flatpak_dir_update_remote_configuration_for_state (FlatpakDir         *self,
       if (dry_run || !has_changed)
         return TRUE;
 
-      /* Update the local remote configuration with the updated info. */
       if (!flatpak_dir_modify_remote (self, remote_state->remote_name, config, gpg_keys, cancellable, error))
         return FALSE;
     }
@@ -17021,7 +16716,6 @@ flatpak_dir_update_remote_configuration (FlatpakDir   *self,
   FlatpakRemoteState *state;
   gboolean has_changed = FALSE;
 
-  /* Initialize if we exit early */
   if (updated_out)
     *updated_out = FALSE;
 
@@ -17185,8 +16879,6 @@ add_related (FlatpakDir        *self,
       remote = flatpak_deploy_data_get_origin (deploy_data);
     }
 
-  /* Only respect no-autodownload/download-if for uninstalled refs, we
-     always want to update if you manually installed something */
   download =
     flatpak_extension_matches_reason (id, download_if, !no_autodownload) ||
     deploy_data != NULL;
@@ -17214,10 +16906,6 @@ add_related (FlatpakDir        *self,
   if (!flatpak_extension_matches_reason (id, autoprune_unless, TRUE))
     auto_prune = TRUE;
 
-  /* Don't download if there is an unmaintained extension already installed */
-  /* TODO: This is a circular dependency between flatpak-dir (which
-   * deals with a single installation) and flatpak-dir-utils (which
-   * deals with all the installations on the system). */
   unmaintained_path =
     flatpak_find_unmaintained_extension_dir_if_exists (id, arch, branch, NULL);
   if (unmaintained_path != NULL && deploy_data == NULL)
@@ -17230,11 +16918,9 @@ add_related (FlatpakDir        *self,
 
   if (g_str_has_suffix (extension, ".Debug"))
     {
-      /* debug files only updated if already installed */
       if (deploy_data == NULL)
         download = FALSE;
 
-      /* Always remove debug */
       delete = TRUE;
     }
 
@@ -17245,7 +16931,6 @@ add_related (FlatpakDir        *self,
     {
       extra_subpaths = flatpak_dir_get_locale_subpaths (self);
 
-      /* Always remove locale */
       delete = TRUE;
     }
 
@@ -17348,7 +17033,7 @@ flatpak_dir_get_pin_regexp (FlatpakDir *self)
                   g_autofree char *regexp = NULL;
 
                   regexp = flatpak_filter_glob_to_regexp (pattern,
-                                                          TRUE, /* only match runtimes */
+                                                          TRUE,
                                                           NULL);
                   if (regexp)
                     {
@@ -17404,7 +17089,7 @@ flatpak_dir_find_remote_related_for_metadata (FlatpakDir         *self,
     return NULL;
 
   if (*url == 0)
-    return g_steal_pointer (&related);  /* Empty url, silently disables updates */
+    return g_steal_pointer (&related);
 
   masked = flatpak_dir_get_mask_regexp (self);
 
@@ -17438,7 +17123,6 @@ flatpak_dir_find_remote_related_for_metadata (FlatpakDir         *self,
           const char **branches;
           int branch_i;
 
-          /* Parse actual extension name */
           flatpak_parse_extension_with_tag (tagged_extension, &extension, NULL);
 
           if (versions)
@@ -17514,7 +17198,7 @@ flatpak_dir_find_remote_related (FlatpakDir         *self,
     return NULL;
 
   if (*url == 0)
-    return g_steal_pointer (&related);  /* Empty url, silently disables updates */
+    return g_steal_pointer (&related);
 
   if (use_installed_metadata)
     {
@@ -17538,7 +17222,6 @@ flatpak_dir_find_remote_related (FlatpakDir         *self,
       if (!g_file_load_contents (metadata_file, cancellable, &metadata, NULL, NULL, NULL))
         {
           g_info ("No metadata in local deploy");
-          /* No metadata => no related, but no error */
         }
     }
   else
@@ -17590,12 +17273,10 @@ local_match_prefix (FlatpakDir        *self,
           if (flatpak_decomposed_get_kind (extension_ref) != flatpak_decomposed_get_kind (to_test))
             continue;
 
-          /* Must match type, arch, branch */
           if (!flatpak_decomposed_is_arch (to_test, arch) ||
               !flatpak_decomposed_is_branch (to_test, branch))
             continue;
 
-          /* But only prefix of id */
           if (!flatpak_decomposed_id_has_prefix (to_test, id_prefix))
             continue;
 
@@ -17611,7 +17292,6 @@ local_match_prefix (FlatpakDir        *self,
   return matches;
 }
 
-/* Finds all the locally installed ref related to ref, if remote_name is set it is limited to refs from that remote */
 GPtrArray *
 flatpak_dir_find_local_related_for_metadata (FlatpakDir        *self,
                                              FlatpakDecomposed *ref,
@@ -17660,7 +17340,6 @@ flatpak_dir_find_local_related_for_metadata (FlatpakDir        *self,
           const char **branches;
           int branch_i;
 
-          /* Parse actual extension name */
           flatpak_parse_extension_with_tag (tagged_extension, &extension, NULL);
 
           if (versions)
@@ -17830,7 +17509,6 @@ flatpak_dir_find_local_related (FlatpakDir        *self,
           if (!g_file_load_contents (metadata, cancellable, &metadata_contents, NULL, NULL, NULL))
             {
               g_info ("No metadata in local deploy");
-              /* No metadata => no related, but no error */
             }
         }
     }
@@ -17924,7 +17602,6 @@ flatpak_dir_get_default_locales (FlatpakDir *self)
       return sort_strv (flatpak_strv_merge (merged, locale_langs));
     }
 
-  /* Then get the system default locales */
   langs = flatpak_get_system_locales ();
 
   return sort_strv (flatpak_strv_merge (extra_languages, (char **) langs->pdata));
@@ -17940,7 +17617,6 @@ flatpak_dir_get_default_locale_languages (FlatpakDir *self)
   extra_languages = flatpak_dir_get_config_strv (self, "xa.extra-languages");
   for (i = 0; extra_languages != NULL && extra_languages[i] != NULL; i++)
     {
-      /* Strip the locale, modifier or codeset, if present. */
       gchar *match = strpbrk (extra_languages[i], "._@");
       if (match != NULL)
         *match = '\0';
@@ -17957,7 +17633,6 @@ flatpak_dir_get_default_locale_languages (FlatpakDir *self)
       return sort_strv (flatpak_strv_merge (merged, locale_langs));
     }
 
-  /* Then get the system default locales */
   langs = flatpak_get_system_locales ();
 
   return sort_strv (flatpak_strv_merge (extra_languages, (char **) langs->pdata));
@@ -18002,11 +17677,9 @@ flatpak_dir_get_locale_subpaths (FlatpakDir *self)
   char **subpaths = flatpak_dir_get_locale_languages (self);
   int i;
 
-  /* Convert languages to paths */
   for (i = 0; subpaths[i] != NULL; i++)
     {
       char *lang = subpaths[i];
-      /* For backwards compat with old xa.languages we support the configuration having slashes already */
       if (*lang != '/')
         {
           subpaths[i] = g_strconcat ("/", lang, NULL);
@@ -18028,7 +17701,7 @@ static void
                      const char *file,
                      int line,
                      const char *func,
-                     const char *source, /* overrides self->name */
+                     const char *source,
                      const char *change,
                      const char *remote,
                      const char *ref,
@@ -18068,7 +17741,6 @@ static void
                    "CODE_LINE=%d", line,
                    "CODE_FUNC=%s", func,
                    "MESSAGE=%s", message,
-                   /* custom fields below */
                    "FLATPAK_VERSION=" PACKAGE_VERSION,
                    "INSTALLATION=%s", installation,
                    "OPERATION=%s", change,
@@ -18112,10 +17784,6 @@ flatpak_dir_delete_mirror_refs (FlatpakDir    *self,
   if (repo_collection_id != NULL)
     g_ptr_array_add (ignore_collections, g_strdup (repo_collection_id));
 
-  /* Check also for any disabled remotes and ignore any associated
-   * collection-refs; in the case of Endless this would be the remote used for
-   * OS updates which Flatpak shouldn't touch.
-   */
   remotes = ostree_repo_remote_list (repo, NULL);
   for (i = 0; remotes != NULL && remotes[i] != NULL; i++)
     {
@@ -18134,9 +17802,6 @@ flatpak_dir_delete_mirror_refs (FlatpakDir    *self,
                                          cancellable, error))
     return FALSE;
 
-  /* Now delete any collection-refs which are in refs/mirrors/, were created by
-   * Flatpak, and don't belong to a disabled remote.
-   */
   GLNX_HASH_TABLE_FOREACH (collection_refs, const OstreeCollectionRef *, c_r)
     {
       if (g_strv_contains ((const char * const *)ignore_collections->pdata, c_r->collection_id))
@@ -18146,11 +17811,6 @@ flatpak_dir_delete_mirror_refs (FlatpakDir    *self,
           continue;
         }
 
-      /* Only delete refs which Flatpak created; the repo may have other
-       * users. We could check only for refs that come from configured
-       * remotes, but that would not cover the case of if a remote was
-       * deleted.
-       */
       if (flatpak_is_app_runtime_or_appstream_ref (c_r->ref_name) ||
           g_strcmp0 (c_r->ref_name, OSTREE_REPO_METADATA_REF) == 0)
         {
@@ -18248,7 +17908,7 @@ queue_ref_for_analysis (FlatpakDecomposed *ref,
     return;
 
   g_hash_table_add (analyzed_refs, flatpak_decomposed_ref (ref));
-  g_queue_push_tail (refs_to_analyze, ref); /* owned by analyzed_refs */
+  g_queue_push_tail (refs_to_analyze, ref);
 }
 
 /* This traverses from all the "root" refs and into for any recursive dependencies in @self
@@ -18269,8 +17929,8 @@ find_used_refs (FlatpakDir         *self,
                 const char         *arch,
                 GHashTable         *metadata_injection,
                 GHashTable         *refs_to_exclude,
-                GHashTable         *used_refs, /* This is filled in */
-                GHashTable         *autopruned_refs, /* This is filled in */
+                GHashTable         *used_refs,
+                GHashTable         *autopruned_refs,
                 GCancellable       *cancellable,
                 GError            **error)
 {
@@ -18355,7 +18015,6 @@ find_used_refs (FlatpakDir         *self,
 
       if (!ref_is_shadowed)
         {
-          /* Mark the analyzed ref used as it wasn't shadowed */
           if (!g_hash_table_contains (used_refs, ref_to_analyze))
             g_hash_table_add (used_refs, flatpak_decomposed_ref (ref_to_analyze));
 
@@ -18376,7 +18035,6 @@ find_used_refs (FlatpakDir         *self,
 
       is_app = flatpak_decomposed_is_app (ref_to_analyze);
 
-      /* App directly depends on its runtime */
       if (is_app)
         {
           g_autofree char *runtime = g_key_file_get_string (metakey, "Application", "runtime", NULL);
@@ -18428,7 +18086,6 @@ find_used_refs (FlatpakDir         *self,
             }
         }
 
-      /* We pass NULL for remote-name here, because we want to consider related refs from all remotes */
       related = flatpak_dir_find_local_related_for_metadata (self, ref_to_analyze,
                                                              NULL, metakey, NULL, NULL);
       for (int i = 0; related != NULL && i < related->len; i++)
@@ -18473,7 +18130,6 @@ flatpak_dir_list_unused_refs (FlatpakDir            *self,
   gboolean filter_by_eol = (filter_flags & FLATPAK_DIR_FILTER_EOL) != 0;
   gboolean filter_by_autoprune = (filter_flags & FLATPAK_DIR_FILTER_AUTOPRUNE) != 0;
 
-  /* Convert refs_to_exclude to hashtable for fast repeated lookups */
   if (refs_to_exclude)
     {
       excluded_refs_ht = g_hash_table_new_full ((GHashFunc)flatpak_decomposed_hash, (GEqualFunc)flatpak_decomposed_equal, (GDestroyNotify)flatpak_decomposed_unref, NULL);
@@ -18554,7 +18210,6 @@ flatpak_dir_list_unused_refs (FlatpakDir            *self,
             {
               g_autoptr(GBytes) deploy_data = NULL;
 
-              /* deploy v4 guarantees eol/eolr info */
               deploy_data = flatpak_dir_get_deploy_data (self, ref, 4,
                                                          cancellable, NULL);
               is_eol = deploy_data != NULL &&

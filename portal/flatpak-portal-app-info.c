@@ -68,7 +68,6 @@ add_cached_app_info_by_sender (const char *sender, GKeyFile *keyfile)
 }
 
 
-/* Returns NULL on failure, keyfile with name "" if not sandboxed, and full app-info otherwise */
 static GKeyFile *
 parse_app_id_from_fileinfo (int pid)
 {
@@ -99,17 +98,16 @@ parse_app_id_from_fileinfo (int pid)
     {
       if (errno == ENOENT)
         {
-          /* No file => on the host */
           g_key_file_set_string (metadata, FLATPAK_METADATA_GROUP_APPLICATION,
                                  FLATPAK_METADATA_KEY_NAME, "");
           return g_steal_pointer (&metadata);
         }
 
-      return NULL; /* Some weird error => failure */
+      return NULL;
     }
 
   if (fstat (info_fd, &stat_buf) != 0 || !S_ISREG (stat_buf.st_mode))
-    return NULL; /* Some weird fd => failure */
+    return NULL;
 
   mapped = g_mapped_file_new_from_fd (info_fd, FALSE, &local_error);
   if (mapped == NULL)

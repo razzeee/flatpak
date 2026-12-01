@@ -32,10 +32,6 @@
 
 #include "tests/testlib.h"
 
-/*
- * Assert that the next few arguments starting from @i are setting up
- * /run/host/os-release. Return the next argument that hasn't been used.
- */
 G_GNUC_WARN_UNUSED_RESULT static gsize
 assert_next_is_os_release (FlatpakBwrap *bwrap,
                            gsize i)
@@ -66,8 +62,6 @@ assert_next_is_os_release (FlatpakBwrap *bwrap,
   return i;
 }
 
-/* Assert that arguments starting from @i are --dir @dir.
- * Return the new @i. */
 G_GNUC_WARN_UNUSED_RESULT static gsize
 assert_next_is_dir (FlatpakBwrap *bwrap,
                     gsize i,
@@ -80,8 +74,6 @@ assert_next_is_dir (FlatpakBwrap *bwrap,
   return i;
 }
 
-/* Assert that arguments starting from @i are --tmpfs @dir.
- * Return the new @i. */
 G_GNUC_WARN_UNUSED_RESULT static gsize
 assert_next_is_tmpfs (FlatpakBwrap *bwrap,
                       gsize i,
@@ -94,8 +86,6 @@ assert_next_is_tmpfs (FlatpakBwrap *bwrap,
   return i;
 }
 
-/* Assert that arguments starting from @i are @how @path @path.
- * Return the new @i. */
 G_GNUC_WARN_UNUSED_RESULT static gsize
 assert_next_is_bind (FlatpakBwrap *bwrap,
                      gsize i,
@@ -112,9 +102,6 @@ assert_next_is_bind (FlatpakBwrap *bwrap,
   return i;
 }
 
-/* Assert that arguments starting from @i are --symlink @rel_target @path,
- * where @rel_target goes up from @path to the root and back down to the
- * target of the symlink. Return the new @i. */
 G_GNUC_WARN_UNUSED_RESULT static gsize
 assert_next_is_symlink (FlatpakBwrap *bwrap,
                       gsize i,
@@ -154,7 +141,6 @@ assert_next_is_symlink (FlatpakBwrap *bwrap,
   return i;
 }
 
-/* Print the arguments of a call to bwrap. */
 static void
 print_bwrap (FlatpakBwrap *bwrap)
 {
@@ -327,7 +313,6 @@ test_full_context (void)
   g_test_message ("Saved:\n%s", text);
   g_clear_pointer (&text, g_free);
 
-  /* Test that keys round-trip back into the file */
   strv = g_key_file_get_string_list (keyfile, FLATPAK_METADATA_GROUP_CONTEXT,
                                      FLATPAK_METADATA_KEY_FILESYSTEMS,
                                      &n, &error);
@@ -832,7 +817,6 @@ test_full (void)
                     FLATPAK_FILESYSTEM_MODE_NONE);
   g_assert_cmpuint (flatpak_exports_path_get_mode (exports, dont_hide), ==,
                     FLATPAK_FILESYSTEM_MODE_READ_ONLY);
-  /* It knows enoent didn't really exist */
   g_assert_cmpuint (flatpak_exports_path_get_mode (exports, enoent), ==,
                     FLATPAK_FILESYSTEM_MODE_NONE);
   g_assert_cmpuint (flatpak_exports_path_get_mode (exports, abs_link), ==,
@@ -840,7 +824,6 @@ test_full (void)
   g_assert_cmpuint (flatpak_exports_path_get_mode (exports, rel_link), ==,
                     FLATPAK_FILESYSTEM_MODE_READ_WRITE);
 
-  /* Files the app would be allowed to create count as exposed */
   g_assert_cmpuint (flatpak_exports_path_get_mode (exports, in_expose_ro), ==,
                     FLATPAK_FILESYSTEM_MODE_NONE);
   g_assert_cmpuint (flatpak_exports_path_get_mode (exports, in_expose_rw), ==,
@@ -865,9 +848,6 @@ test_full (void)
   i = assert_next_is_bind (bwrap, i, "--bind", target, target);
   i = assert_next_is_dir (bwrap, i, create_dir);
 
-  /* create_dir2 is not currently created with --dir inside the container
-   * because it doesn't exist outside the container.
-   * (Is this correct? For now, tolerate either way) */
   if (i + 2 < bwrap->argv->len &&
       g_strcmp0 (bwrap->argv->pdata[i], "--dir") == 0 &&
       g_strcmp0 (bwrap->argv->pdata[i + 1], create_dir2) == 0)
@@ -884,8 +864,6 @@ test_full (void)
 
   i = assert_next_is_bind (bwrap, i, "--bind", expose_rw, expose_rw);
 
-  /* Hiding $subdir/hide just uses --dir, because $subdir is not
-   * exposed. */
   i = assert_next_is_dir (bwrap, i, hide);
 
   while (i < bwrap->argv->len && bwrap->argv->pdata[i] != NULL)
@@ -1033,9 +1011,6 @@ test_host_exports (const FakeFile *files,
   test_host_exports_finish (exports, bwrap);
 }
 
-/*
- * Test --filesystem=host-os with an OS that looks like Arch Linux.
- */
 static void
 test_exports_arch (void)
 {
@@ -1080,9 +1055,6 @@ test_exports_arch (void)
   g_assert_cmpuint (i, ==, bwrap->argv->len);
 }
 
-/*
- * Test --filesystem=host-os with an OS that looks like Fedora.
- */
 static void
 test_exports_fedora (void)
 {
@@ -1130,10 +1102,6 @@ test_exports_fedora (void)
   g_assert_cmpuint (i, ==, bwrap->argv->len);
 }
 
-/*
- * Test --filesystem=host-os with an OS that looks like Debian,
- * without the /usr merge, and with x86 and x32 multilib.
- */
 static void
 test_exports_debian (void)
 {
@@ -1177,7 +1145,6 @@ test_exports_debian (void)
   i = assert_next_is_bind (bwrap, i, "--ro-bind", "/lib", "/run/host/lib");
   i = assert_next_is_bind (bwrap, i, "--ro-bind", "/lib32", "/run/host/lib32");
   i = assert_next_is_bind (bwrap, i, "--ro-bind", "/lib64", "/run/host/lib64");
-  /* libx32 is not currently implemented */
   i = assert_next_is_bind (bwrap, i, "--ro-bind", "/sbin", "/run/host/sbin");
   i = assert_next_is_bind (bwrap, i, "--ro-bind", "/etc/ld.so.cache",
                            "/run/host/etc/ld.so.cache");
@@ -1191,10 +1158,6 @@ test_exports_debian (void)
   g_assert_cmpuint (i, ==, bwrap->argv->len);
 }
 
-/*
- * Test --filesystem=host-os and --filesystem=host-etc with an OS that
- * looks like Debian, with the /usr merge.
- */
 static void
 test_exports_debian_merged (void)
 {
@@ -1207,8 +1170,6 @@ test_exports_debian_merged (void)
     { "etc/ld.so.conf.d", FAKE_DIR },
     { "bin", FAKE_SYMLINK, "usr/bin" },
     { "lib", FAKE_SYMLINK, "usr/lib" },
-    /* This one uses an absolute symlink just to check that we handle
-     * that correctly */
     { "sbin", FAKE_SYMLINK, "/usr/sbin" },
     { "usr/bin", FAKE_DIR },
     { "usr/lib", FAKE_DIR },
@@ -1323,9 +1284,6 @@ test_exports_ignored (void)
   g_assert_cmpuint (i, ==, bwrap->argv->len);
 }
 
-/*
- * Test various corner-cases using a mock root.
- */
 static void
 test_exports_unusual (void)
 {
@@ -1455,9 +1413,6 @@ int
 main (int argc, char *argv[])
 {
   int res;
-
-  /* Do not call setlocale() here: some tests look at untranslated error
-   * messages. */
 
   g_test_init (&argc, &argv, NULL);
   isolated_test_dir_global_setup ();

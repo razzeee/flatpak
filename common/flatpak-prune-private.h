@@ -34,4 +34,4 @@ gboolean flatpak_repo_prune  (OstreeRepo    *repo,
                               GCancellable  *cancellable,
                               GError       **error);
 
-#endif /* __FLATPAK_PRUNE_H__ */
+#endif

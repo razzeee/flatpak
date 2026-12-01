@@ -2,7 +2,6 @@
 
 set -e
 
-# Don't inherit the -x from the testsuite
 set +x
 
 DIR=$(mktemp -d)
@@ -30,7 +29,6 @@ EOF
 # PATHs, but ldconfig is kept in /sbin
 PATH="$PATH:/usr/sbin:/sbin"
 
-# Add bash and dependencies
 mkdir -p "${DIR}/usr/bin"
 mkdir -p "${DIR}/usr/lib"
 ln -s ../lib "${DIR}/usr/lib64"
@@ -47,20 +45,17 @@ add_bin() {
     local f=$1
     shift
 
-    # Check if the program is installed
     if ! command -v "${f}" &> /dev/null; then
         echo "${f} not found"
         exit 1
     fi
 
     if grep -qFe "${f}" "$BINS"; then
-        # Already handled
         return 0
     fi
 
     echo "$f" >> "$BINS"
 
-    # Add library dependencies
     (ldd "${f}" | sed "s/.* => //"  | awk '{ print $1}' | grep ^/ | sort -u -o "$LIBS" "$LIBS" -)  || true
 
     local shebang
@@ -76,16 +71,13 @@ for i in $@ bash ls cat echo head readlink socat; do
     add_bin "$I"
 done
 while IFS= read -r i; do
-    #echo Adding binary $i 1>&2
     cp "$i" "${DIR}/usr/bin/"
 done < "$BINS"
 while IFS= read -r i; do
-    #echo Adding library $i 1>&2
     cp "$i" "${DIR}/usr/lib/"
 done < "$LIBS"
 ln -s bash "${DIR}/usr/bin/sh"
 
-# This only exists so we can update the runtime
 cat > "${DIR}/usr/bin/runtime_hello.sh" <<EOF
 #!/bin/sh
 echo "Hello world, from a runtime$EXTRA"

@@ -115,7 +115,7 @@ strip_last_element (const char *id,
     id_len--;
 
   if (id_len > 0)
-    id_len--; /* Remove the dot too */
+    id_len--;
 
   return g_strndup (id, id_len);
 }
@@ -179,7 +179,7 @@ ls_remote (GPtrArray     *dirs,
       FlatpakRemoteState *state = remote_state_dir_pair->state;
       const char *remote = state->remote_name;
       g_autoptr(AsMetadata) mdata = NULL;
-      g_autoptr(GHashTable) pref_hash = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL); /* value owned by refs */
+      g_autoptr(GHashTable) pref_hash = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
       g_autoptr(GHashTable) names = g_hash_table_new_full ((GHashFunc)flatpak_decomposed_hash, (GEqualFunc)flatpak_decomposed_equal, (GDestroyNotify)flatpak_decomposed_unref, g_free);
 
       GLNX_HASH_TABLE_FOREACH (refs, FlatpakDecomposed *, ref)
@@ -233,7 +233,6 @@ ls_remote (GPtrArray     *dirs,
             }
 
           if (!opt_all && opt_arch == NULL &&
-              /* Hide non-primary arches if the primary arch exists */
               !flatpak_decomposed_is_arch (ref, arches[0]))
             {
               g_autoptr(FlatpakDecomposed) alt_arch = flatpak_decomposed_new_from_decomposed (ref, 0, NULL, arches[0], NULL, NULL);
@@ -278,7 +277,6 @@ ls_remote (GPtrArray     *dirs,
           g_autofree char *arch = flatpak_decomposed_dup_arch (ref);
           g_autofree char *branch = flatpak_decomposed_dup_branch (ref);
 
-          /* The sparse cache is optional */
           has_sparse_cache = flatpak_remote_state_lookup_sparse_cache (state, ref_str, &sparse_cache, NULL);
           if (!opt_all && has_sparse_cache)
             {
@@ -375,7 +373,7 @@ ls_remote (GPtrArray     *dirs,
                 }
               else if (strcmp (columns[j].name, "options") == 0)
                 {
-                  flatpak_table_printer_add_column (printer, ""); /* Extra */
+                  flatpak_table_printer_add_column (printer, "");
                   if (has_sparse_cache)
                     {
                       const char *eol = var_metadata_lookup_string (sparse_cache, FLATPAK_SPARSE_CACHE_KEY_ENDOFLIFE, NULL);
@@ -519,7 +517,6 @@ flatpak_builtin_remote_ls (int argc, char **argv, GCancellable *cancellable, GEr
         }
     }
 
-  /* show origin by default if listing multiple remotes */
   all_columns[5].def = !has_remote;
 
   columns = handle_column_args (all_columns, opt_show_details, opt_cols, error);
@@ -545,7 +542,7 @@ flatpak_complete_remote_ls (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* REMOTE */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
       flatpak_complete_options (completion, user_entries);

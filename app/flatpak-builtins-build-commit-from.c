@@ -169,7 +169,7 @@ rewrite_delta (OstreeRepo *src_repo,
   src_delta_file = g_file_resolve_relative_path (ostree_repo_get_path (src_repo), src_superblock_path);
   mfile = g_mapped_file_new (flatpak_file_get_path_cached (src_delta_file), FALSE, NULL);
   if (mfile == NULL)
-    return TRUE; /* No superblock, not an error */
+    return TRUE;
 
   bytes = g_mapped_file_get_bytes (mfile);
   g_mapped_file_unref (mfile);
@@ -192,13 +192,13 @@ rewrite_delta (OstreeRepo *src_repo,
     g_variant_dict_insert_value (&dst_metadata_dict, dst_detached_key, dst_detached);
 
   g_variant_builder_add_value (&superblock_builder, g_variant_dict_end (&dst_metadata_dict));
-  g_variant_builder_add_value (&superblock_builder, g_variant_get_child_value (src_superblock, 1)); /* timestamp */
+  g_variant_builder_add_value (&superblock_builder, g_variant_get_child_value (src_superblock, 1));
   g_variant_builder_add_value (&superblock_builder, from ? ostree_checksum_to_bytes_v (from) : new_bytearray ((guchar *) "", 0));
   g_variant_builder_add_value (&superblock_builder, ostree_checksum_to_bytes_v (dst_commit));
   g_variant_builder_add_value (&superblock_builder, dst_commitv);
   g_variant_builder_add_value (&superblock_builder, src_recurse);
   g_variant_builder_add_value (&superblock_builder, src_parts);
-  g_variant_builder_add_value (&superblock_builder, g_variant_get_child_value (src_superblock, 7)); /* fallback */
+  g_variant_builder_add_value (&superblock_builder, g_variant_get_child_value (src_superblock, 7));
 
   dst_superblock = g_variant_ref_sink (g_variant_builder_end (&superblock_builder));
 
@@ -298,7 +298,6 @@ flatpak_builtin_build_commit_from (int argc, char **argv, GCancellable *cancella
   if (opt_src_repo == NULL && opt_src_ref == NULL)
     return flatpak_fail (error, _("Either --src-repo or --src-ref must be specified"));
 
-  /* Always create a commit if we're eol:ing, even though the app is the same */
   if (opt_endoflife != NULL || opt_endoflife_rebase != NULL)
     opt_force = TRUE;
 
@@ -445,12 +444,6 @@ flatpak_builtin_build_commit_from (int argc, char **argv, GCancellable *cancella
         return FALSE;
     }
 
-  /* By now we have the commit with commit_id==resolved_ref and dependencies in dst_repo. We now create a new
-   * commit based on the toplevel tree ref from that commit.
-   * This is equivalent to:
-   *   ostree commit --skip-if-unchanged --repo=${destrepo} --tree=ref=${resolved_ref}
-   */
-
   transaction = flatpak_repo_transaction_start (dst_repo, cancellable, error);
   if (transaction == NULL)
     return FALSE;
@@ -497,7 +490,6 @@ flatpak_builtin_build_commit_from (int argc, char **argv, GCancellable *cancella
       if (src_commit_state & OSTREE_REPO_COMMIT_STATE_PARTIAL)
         return flatpak_fail (error, _("Can't commit from partial source commit"));
 
-      /* Don't create a new commit if this is the same tree */
       if (!opt_force && dst_parent_root != NULL && g_file_equal (dst_parent_root, src_ref_root))
         {
           g_print (_("%s: no change\n"), dst_ref);
@@ -534,7 +526,7 @@ flatpak_builtin_build_commit_from (int argc, char **argv, GCancellable *cancella
             {
               const char *cid = opt_extra_collection_ids[j];
               if (main_collection_id == NULL)
-                main_collection_id = cid; /* Fall back to first arg */
+                main_collection_id = cid;
 
               if (g_strcmp0 (cid, dst_collection_id) != 0)
                 g_ptr_array_add (collection_ids, g_strdup (cid));
@@ -543,10 +535,8 @@ flatpak_builtin_build_commit_from (int argc, char **argv, GCancellable *cancella
 
       g_ptr_array_sort (collection_ids, (GCompareFunc) flatpak_strcmp0_ptr);
 
-      /* Copy old metadata */
       g_variant_builder_init (&metadata_builder, G_VARIANT_TYPE ("a{sv}"));
 
-      /* Bindings. xa.ref is deprecated but added anyway for backwards compatibility. */
       g_variant_builder_add (&metadata_builder, "{sv}", "ostree.collection-binding",
                              g_variant_new_string (main_collection_id ? main_collection_id : ""));
       if (collection_ids->len > 0)
@@ -641,7 +631,6 @@ flatpak_builtin_build_commit_from (int argc, char **argv, GCancellable *cancella
         g_variant_builder_add (&metadata_builder, "{sv}", "xa.token-type",
                                g_variant_new_int32 (GINT32_TO_LE (opt_token_type)));
 
-      /* Skip "" subsets as they mean everything. This way --subsets= causes old subsets to be stripped from the original commit */
       if (get_subsets (opt_subsets, &subsets_v))
         g_variant_builder_add (&metadata_builder, "{sv}", "xa.subsets", subsets_v);
 
@@ -707,7 +696,6 @@ flatpak_builtin_build_commit_from (int argc, char **argv, GCancellable *cancella
             }
         }
 
-      /* Copy + Rewrite any deltas */
       {
         const char *from[2];
         gsize n_from = 0;
@@ -769,14 +757,14 @@ flatpak_complete_build_commit_from (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* DST-REPO */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
 
       flatpak_complete_dir (completion);
       break;
 
-    case 2: /* DST-REF */
+    case 2:
       dst_repofile = g_file_new_for_commandline_arg (completion->argv[1]);
       dst_repo = ostree_repo_new (dst_repofile);
       if (ostree_repo_open (dst_repo, NULL, NULL))

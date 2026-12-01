@@ -78,7 +78,6 @@ assert_file_has_content remotes "added-default"
 
 ${FLATPAK}  --system remote-delete added-default
 
-# Doesn't come back once removed
 ${FLATPAK} --system remotes > remotes
 assert_not_file_has_content remotes "added-default"
 
@@ -99,10 +98,8 @@ cp added-default.flatpakrepo $FLATPAK_CONFIG_DIR/remotes.d/
 ${FLATPAK}  --system remotes > remotes
 assert_file_has_content remotes "added-default"
 
-# Should keep the old value
 assert_remote_has_config added-default url "http://127.0.0.1/other-url"
 
-# And none of the fields from the file
 assert_remote_has_config added-default xa.title "Title2"
 assert_remote_has_no_config added-default xa.comment
 assert_remote_has_no_config added-default xa.description
@@ -121,7 +118,6 @@ assert_file_has_content remotes "added-default"
 
 assert_remote_has_config added-default xa.filter "${test_builddir}/test.filter"
 
-# --if-not-exists will still magically override the filter
 ${FLATPAK}  --system remote-add --if-not-exists --from added-default added-default.flatpakrepo
 
 ${FLATPAK} --system remotes > remotes

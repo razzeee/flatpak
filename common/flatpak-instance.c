@@ -619,9 +619,6 @@ flatpak_instance_ensure_per_app_dev_shm (const char *app_id,
                        error))
     return FALSE;
 
-  /* If there's an existing symlink to a suitable directory, we can
-   * reuse it (carefully). This gives us the sharing we wanted between
-   * multiple instances of the same app, and between app and subsandbox. */
   if (flatpak_instance_claim_per_app_temp_directory (app_id,
                                                      per_app_dir_lock_fd,
                                                      per_app_dir_fd,
@@ -634,10 +631,6 @@ flatpak_instance_ensure_per_app_dev_shm (const char *app_id,
       return TRUE;
     }
 
-  /* Otherwise create a new directory in @parent, and make @link_name
-   * a symlink to it. */
-
-  /* /dev/shm/flatpak-$FLATPAK_ID-XXXXXX */
   path = g_strdup_printf ("%s/flatpak-%s-XXXXXX", parent, app_id);
 
   if (g_mkdtemp (path) == NULL)
@@ -657,7 +650,6 @@ flatpak_instance_ensure_per_app_dev_shm (const char *app_id,
                                     _("Unable to create file %s"),
                                     path);
 
-  /* Replace the symlink */
   if ((unlinkat (per_app_dir_fd, link_name, 0) < 0 && errno != ENOENT) ||
       symlinkat (path, per_app_dir_fd, link_name) < 0)
     return glnx_throw_errno_prefix (error,
@@ -920,14 +912,12 @@ flatpak_instance_claim_per_app_temp_directory (const char *app_id,
     return glnx_throw (error, "%s does not start with %s",
                        reuse_path, parent);
 
-  /* /flatpak-$FLATPAK_ID-XXXXXX */
   slash = reuse_path + strlen (parent);
 
   if (*slash != '/')
     return glnx_throw (error, "%s does not start with %s/",
                        reuse_path, parent);
 
-  /* flatpak-$FLATPAK_ID-XXXXXX */
   rest = slash + 1;
 
   if (!g_str_has_prefix (rest, "flatpak-"))
@@ -955,15 +945,12 @@ flatpak_instance_claim_per_app_temp_directory (const char *app_id,
   if (fstat (dfd, &statbuf) < 0)
     return glnx_throw_errno_prefix (error, "fstat %s", reuse_path);
 
-  /* We certainly don't want to reuse someone else's directory */
   if (statbuf.st_uid != geteuid ())
     return glnx_throw (error, "%s does not belong to this user", reuse_path);
 
   flag_fd = openat (dfd, ".flatpak-tmpdir",
                     O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NOCTTY);
 
-  /* If we can't open the flag file, the most likely reason is that it
-   * isn't a directory that we created */
   if (flag_fd < 0)
     return glnx_throw_errno_prefix (error, "opening flag file %s/.flatpak-tmpdir",
                                     reuse_path);
@@ -1036,9 +1023,6 @@ flatpak_instance_gc_per_app_dirs (const char *instance_id,
   if (per_app_dir_lock_fd < 0)
     return glnx_throw_errno_prefix (error, "open %s/.ref", per_app_dir);
 
-  /* We don't wait for the lock: we're just doing GC opportunistically.
-   * If at least one instance is running, then we'll fail to get the
-   * exclusive lock. */
   if (fcntl (per_app_dir_lock_fd, F_SETLK, &exclusive_lock) < 0)
     return glnx_throw_errno_prefix (error, "lock %s/.ref", per_app_dir);
 
@@ -1090,7 +1074,6 @@ flatpak_instance_gc_per_app_dirs (const char *instance_id,
         }
       else if (unlinkat (per_app_dir_fd, "dev-shm", 0) < 0 && errno == ENOENT)
         {
-          /* ignore, the symlink wasn't even there anyway */
           g_clear_error (&local_error);
         }
       else
@@ -1127,7 +1110,6 @@ flatpak_instance_iterate_all_and_gc (GPtrArray *out_instances)
   g_auto(GLnxDirFdIterator) iter = { 0 };
   struct dirent *dent;
 
-  /* Clean up unused instances */
   if (!glnx_dirfd_iterator_init_at (AT_FDCWD, base_dir, FALSE, &iter, NULL))
     return;
 
@@ -1165,7 +1147,6 @@ flatpak_instance_iterate_all_and_gc (GPtrArray *out_instances)
               g_autoptr(GError) local_error = NULL;
               g_autofree char *instance_id_private = g_strdup_printf ("%s-private", instance_id);
 
-              /* The instance is not used, remove it */
               g_info ("Cleaning up unused container id %s", instance_id);
 
               if (!flatpak_instance_gc_per_app_dirs (instance_id, &local_error))

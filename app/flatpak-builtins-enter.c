@@ -93,7 +93,6 @@ flatpak_builtin_enter (int           argc,
 
   for (i = 1; i < argc; i++)
     {
-      /* The non-option is the command, take it out of the arguments */
       if (argv[i][0] != '-')
         {
           rest_argv_start = i;
@@ -112,14 +111,11 @@ flatpak_builtin_enter (int           argc,
       return FALSE;
     }
 
-  /* If this wasn't true, rest_argc would still be 0 */
   g_assert (rest_argv_start >= 1);
 
   pid_s = argv[rest_argv_start];
   pid = atoi (pid_s);
 
-  /* Check to see if it matches some running instance, otherwise use
-     as pid if it looks as a number. */
   instances = flatpak_instance_get_all ();
   for (j = 0; j < instances->len; j++)
     {
@@ -199,7 +195,6 @@ flatpak_builtin_enter (int           argc,
         {
           if (errno == ENOENT)
             {
-              /* If for whatever reason the namespace doesn't exist, skip it */
               ns_fd[i] = -1;
               continue;
             }

@@ -20,5 +20,5 @@ PolkitAgentListener *flatpak_polkit_agent_text_listener_new (GCancellable   *can
 
 G_END_DECLS
 
-#endif /* __FLATPAK_POLKIT_AGENT_TEXT_LISTENER_H */
+#endif
 

@@ -348,7 +348,7 @@ flatpak_remote_ref_new (FlatpakDecomposed   *decomposed,
   if (metadata)
     {
       metadata_bytes = g_bytes_new_take (metadata, strlen (metadata));
-      metadata = NULL; /* steal */
+      metadata = NULL;
     }
 
   if (state &&

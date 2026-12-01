@@ -87,7 +87,6 @@ ensure_extensions (FlatpakDeploy *src_deploy, const char *default_arch, const ch
       g_autofree char *requested_extension_name = NULL;
       gboolean found = FALSE;
 
-      /* Remove any '@' from the name */
       flatpak_parse_extension_with_tag (requested_extension,
                                         &requested_extension_name,
                                         NULL);
@@ -149,7 +148,6 @@ ensure_extensions (FlatpakDeploy *src_deploy, const char *default_arch, const ch
                         return glnx_throw_errno_prefix (error, "dup");
                     }
 
-                  /* An extension overrides whatever is there before, so we clean up first */
                   if (!glnx_shutil_rm_rf_at (parent_dfd, dir_basename, cancellable, error))
                     return FALSE;
 
@@ -550,18 +548,18 @@ flatpak_complete_build_init (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* DIR */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
 
       flatpak_complete_dir (completion);
       break;
 
-    case 2: /* APP */
+    case 2:
       break;
 
-    case 3: /* RUNTIME */
-    case 4: /* SDK */
+    case 3:
+    case 4:
       user_dir = flatpak_dir_get_user ();
       {
         g_autoptr(GError) error = NULL;
@@ -590,7 +588,7 @@ flatpak_complete_build_init (FlatpakCompletion *completion)
 
       break;
 
-    case 5: /* BRANCH */
+    case 5:
       user_dir = flatpak_dir_get_user ();
       {
         g_autoptr(GError) error = NULL;

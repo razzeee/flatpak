@@ -59,4 +59,4 @@ FLATPAK_EXTERN gboolean     flatpak_related_ref_should_autoprune (FlatpakRelated
 
 G_END_DECLS
 
-#endif /* __FLATPAK_RELATED_REF_H__ */
+#endif

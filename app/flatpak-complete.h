@@ -72,4 +72,4 @@ void               flatpak_complete_context (FlatpakCompletion *completion);
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (FlatpakCompletion, flatpak_completion_free)
 
-#endif /* __FLATPAK_COMPLETE_H__ */
+#endif

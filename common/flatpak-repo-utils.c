@@ -489,7 +489,6 @@ flatpak_repo_collect_sizes (OstreeRepo   *repo,
                             GCancellable *cancellable,
                             GError      **error)
 {
-  /* Initialize the sums */
   if (installed_size)
     *installed_size = 0;
   if (download_size)
@@ -547,7 +546,6 @@ flatpak_repo_collect_extra_data_sizes (OstreeRepo *repo,
   flatpak_commit_add_extra_data_sizes (commitv, installed_size, download_size);
 }
 
-/* Loads the old compat summary file from a local repo */
 GVariant *
 flatpak_repo_load_summary (OstreeRepo *repo,
                            GError    **error)
@@ -693,9 +691,6 @@ flatpak_repo_save_summary_index (OstreeRepo   *repo,
                                       cancellable, error))
     return FALSE;
 
-  /* Update the non-indexed summary.idx.sig file that was introduced in 1.9.1 but
-   * was made unnecessary in 1.9.3. Lets keep it for a while until everyone updates
-   */
   if (index_sig)
     {
       if (!glnx_file_replace_contents_at (repo_dfd, "summary.idx.sig",
@@ -780,7 +775,6 @@ flatpak_repo_save_digested_summary (OstreeRepo   *repo,
 
   path = g_build_filename ("summaries", filename, NULL);
 
-  /* Check for pre-existing (non-truncated) copy and avoid re-writing it */
   if (fstatat (repo_dfd, path, &stbuf, 0) == 0 &&
       stbuf.st_size != 0)
     {
@@ -825,7 +819,6 @@ flatpak_repo_save_digested_summary_delta (OstreeRepo   *repo,
 
   path = g_build_filename ("summaries", filename, NULL);
 
-  /* Check for pre-existing copy of same size and avoid re-writing it */
   if (fstatat (repo_dfd, path, &stbuf, 0) == 0 &&
       stbuf.st_size == g_bytes_get_size (delta))
     {
@@ -891,7 +884,6 @@ populate_commit_data_cache (OstreeRepo *repo,
   cache_version = GUINT32_FROM_LE (var_metadata_lookup_uint32 (index_metadata, "xa.cache-version", 0));
   if (cache_version < FLATPAK_XA_CACHE_VERSION)
     {
-      /* Need to re-index to get all data */
       g_info ("Old summary cache version %d, not using cache", cache_version);
       return NULL;
     }
@@ -932,7 +924,6 @@ populate_commit_data_cache (OstreeRepo *repo,
           return NULL;
         }
 
-      /* Note that all summaries referred to by the index is in new format */
       summary = var_summary_from_gvariant (summary_v);
       ref_map = var_summary_get_ref_map (summary);
       n_refs = var_ref_map_get_length (ref_map);
@@ -981,7 +972,6 @@ populate_commit_data_cache (OstreeRepo *repo,
               rev_data->commit_size = commit_size;
               rev_data->commit_timestamp = GUINT64_FROM_BE (var_metadata_lookup_uint64 (commit_metadata, OSTREE_COMMIT_TIMESTAMP2, 0));
 
-              /* Get sparse data */
               gsize len = var_metadata_get_length (commit_metadata);
               for (gsize k = 0; k < len; k++)
                 {
@@ -1364,13 +1354,11 @@ diff_encode (DiffData *data, GError **error)
 
   g_data_output_stream_set_byte_order (out, G_DATA_STREAM_BYTE_ORDER_LITTLE_ENDIAN);
 
-  /* Header */
   if (!g_output_stream_write_all (G_OUTPUT_STREAM (out),
                                   FLATPAK_SUMMARY_DIFF_HEADER, 4,
                                   NULL, NULL, error))
     return NULL;
 
-  /* Write the ops count placeholder */
   if (!g_data_output_stream_put_uint32 (out, 0, NULL, error))
     return NULL;
 
@@ -1381,7 +1369,6 @@ diff_encode (DiffData *data, GError **error)
 
       while (size > 0)
         {
-          /* We leave a nibble at the top for the op */
           guint32 opdata = (guint64)size & 0x0fffffff;
           size -= opdata;
 
@@ -1393,14 +1380,12 @@ diff_encode (DiffData *data, GError **error)
         }
     }
 
-  /* Then add the data */
   if (data->data->len > 0 &&
       !g_output_stream_write_all (G_OUTPUT_STREAM (out),
                                   data->data->data, data->data->len,
                                   NULL, NULL, error))
     return NULL;
 
-  /* Back-patch in the ops count */
   if (!g_seekable_seek (G_SEEKABLE(out), 4, G_SEEK_SET, NULL, error))
     return NULL;
 
@@ -1420,11 +1405,6 @@ diff_consume_block2 (DiffData *data,
                      gsize produce_new_offset,
                      gsize produce_new_size)
 {
-  /* We consumed $consume_old_size bytes from $consume_old_offset to
-     produce $produce_new_size bytes at $produce_new_size */
-
-  /* First we copy old data for any matching prefix of the block */
-
   gsize prefix_len = match_bytes_at_start (data->old_data + consume_old_offset, consume_old_size,
                                            data->new_data + produce_new_offset, produce_new_size);
   diff_emit_reuse (data, prefix_len);
@@ -1435,14 +1415,11 @@ diff_consume_block2 (DiffData *data,
   produce_new_size -= prefix_len;
   produce_new_offset += prefix_len;
 
-  /* Then we find the matching suffix for the rest */
   gsize suffix_len = match_bytes_at_end (data->old_data + consume_old_offset, consume_old_size,
                                          data->new_data + produce_new_offset, produce_new_size);
 
-  /* Skip source data until suffix match */
   diff_emit_skip (data, consume_old_size - suffix_len);
 
-  /* Copy new data until suffix match */
   diff_emit_data (data, produce_new_size - suffix_len, data->new_data + produce_new_offset);
 
   diff_emit_reuse (data, suffix_len);
@@ -1459,11 +1436,6 @@ diff_consume_block (DiffData *data,
     consume_old_offset = data->last_old_offset;
   if (produce_new_offset == -1)
     produce_new_offset = data->last_new_offset;
-
-  /* We consumed $consume_old_size bytes from $consume_old_offset to
-   * produce $produce_new_size bytes at $produce_new_size, however
-   * while the emitted blocks are in order they may not cover the
-   * every byte, so we emit the inbetwen blocks separately. */
 
   if (consume_old_offset != data->last_old_offset ||
       produce_new_offset != data->last_new_offset)
@@ -1617,7 +1589,6 @@ flatpak_summary_generate_diff (GVariant *old_v,
       int cmp = strcmp (new_ref, old_ref);
       if (cmp == 0)
         {
-          /* same ref */
           diff_consume_block (&data,
                               (const guchar *)old_entry.base - (const guchar *)old.base, old_entry.size,
                               (const guchar *)new_entry.base - (const guchar *)new.base, new_entry.size);
@@ -1626,7 +1597,6 @@ flatpak_summary_generate_diff (GVariant *old_v,
         }
       else if (cmp < 0)
         {
-          /* new added */
           diff_consume_block (&data,
                               -1, 0,
                               (const guchar *)new_entry.base - (const guchar *)new.base, new_entry.size);
@@ -1634,7 +1604,6 @@ flatpak_summary_generate_diff (GVariant *old_v,
         }
       else
         {
-          /* old removed */
           diff_consume_block (&data,
                               (const guchar *)old_entry.base - (const guchar *)old.base, old_entry.size,
                               -1, 0);
@@ -1642,7 +1611,6 @@ flatpak_summary_generate_diff (GVariant *old_v,
         }
     }
 
-  /* Flush till the end */
   diff_consume_block2 (&data,
                        data.last_old_offset, old.size - data.last_old_offset,
                        data.last_new_offset, new.size - data.last_new_offset);
@@ -1868,7 +1836,6 @@ generate_summary (OstreeRepo   *repo,
   g_autoptr(GList) ordered_keys = NULL;
   GList *l = NULL;
 
-  /* In the new format this goes in the summary index instead */
   if (compat_format)
     add_summary_metadata (repo, metadata_builder);
 
@@ -1886,8 +1853,7 @@ generate_summary (OstreeRepo   *repo,
         }
     }
 
-  /* Compute which commits to keep */
-  commits = g_hash_table_new_full (g_str_hash, g_str_equal, NULL, NULL); /* strings owned by ref */
+  commits = g_hash_table_new_full (g_str_hash, g_str_equal, NULL, NULL);
   for (l = ordered_keys; l; l = l->next)
     {
       const char *ref = l->data;
@@ -1897,10 +1863,9 @@ generate_summary (OstreeRepo   *repo,
 
       if (summary_arches)
         {
-          /* NOTE: Non-arched (unknown) refs get into all summary versions */
           arch = flatpak_get_arch_for_ref (ref);
           if (arch != NULL && !g_hash_table_contains (summary_arches_ht, arch))
-            continue; /* Filter this ref by arch */
+            continue;
         }
 
       rev_data = g_hash_table_lookup (commit_data_cache, rev);
@@ -1910,39 +1875,35 @@ generate_summary (OstreeRepo   *repo,
 
           if (g_str_has_prefix (ref, "appstream/"))
             {
-              continue; /* No compat branch in subsets */
+              continue;
             }
           else if (g_str_has_prefix (ref, "appstream2/"))
             {
               g_autofree char *ref_subset = appstream_ref_get_subset (ref);
               if (ref_subset == NULL)
-                continue; /* Non-subset, ignore */
+                continue;
 
               if (strcmp (subset, ref_subset) != 0)
-                continue; /* Different subset, ignore */
+                continue;
 
-              /* Otherwise, keep */
             }
           else if (rev_data)
             {
               if (rev_data->subsets == NULL ||
                   !flatpak_g_ptr_array_contains_string (rev_data->subsets, subset))
-                continue; /* Ref is not in this subset */
+                continue;
             }
         }
       else
         {
-          /* non-subset, keep everything but subset appstream refs */
-
           g_autofree char *ref_subset = appstream_ref_get_subset (ref);
           if (ref_subset != NULL)
-            continue; /* Subset appstream ref, ignore */
+            continue;
         }
 
       g_hash_table_add (commits, (char *)rev);
     }
 
-  /* Create refs list, metadata and sparse_data */
   for (l = ordered_keys; l; l = l->next)
     {
       const char *ref = l->data;
@@ -1953,7 +1914,7 @@ generate_summary (OstreeRepo   *repo,
       guint64 commit_timestamp;
 
       if (!g_hash_table_contains (commits, rev))
-        continue; /* Filter out commit (by arch & subset) */
+        continue;
 
       if (flatpak_is_app_runtime_or_appstream_ref (ref))
         rev_data = g_hash_table_lookup (commit_data_cache, rev);
@@ -1982,7 +1943,6 @@ generate_summary (OstreeRepo   *repo,
           variant_dict_merge (&commit_metadata_builder, rev_data->sparse_data);
         }
 
-      /* For the new format summary we use a shorter name for the timestamp to save space */
       g_variant_dict_insert_value (&commit_metadata_builder,
                                    compat_format ? OSTREE_COMMIT_TIMESTAMP  : OSTREE_COMMIT_TIMESTAMP2,
                                    g_variant_new_uint64 (GUINT64_TO_BE (commit_timestamp)));
@@ -2019,8 +1979,6 @@ generate_summary (OstreeRepo   *repo,
 
           _ostree_parse_delta_name (delta_names->pdata[i], &from, &to);
 
-          /* Only keep deltas going to a ref that is in the summary
-           * (i.e. not arch filtered or random) */
           if (!g_hash_table_contains (commits, to))
             continue;
 
@@ -2103,18 +2061,16 @@ add_to_history (OstreeRepo      *repo,
   g_autofree char *current_digest = NULL;
   g_autoptr(GBytes) subsummary_diff = NULL;
 
-  /* Limit history length */
   if (*history_len >= max_history_length)
     return TRUE;
 
-  /* Avoid repeats in the history (in case nothing changed in subsummary) */
   if (g_variant_equal (old_digest_v, current_digest_v))
     return TRUE;
 
   old_digest = ostree_checksum_from_bytes_v (old_digest_v);
   old_content = read_digested_summary (repo, old_digest, digested_summary_cache, cancellable, NULL);
   if  (old_content == NULL)
-    return TRUE; /* Only add parents that still exist */
+    return TRUE;
 
   subsummary_diff = flatpak_summary_generate_diff (old_content, current_content, error);
   if  (subsummary_diff == NULL)
@@ -2166,7 +2122,7 @@ generate_summary_index (OstreeRepo   *repo,
 
       subsummary_content = read_digested_summary (repo, digest, digested_summary_cache, cancellable, error);
       if  (subsummary_content == NULL)
-        return NULL;  /* This really should always be there as we're supposed to index it */
+        return NULL;
 
       if (old_index_v)
         {
@@ -2179,12 +2135,10 @@ generate_summary_index (OstreeRepo   *repo,
             {
               VarChecksumRef parent = var_subsummary_get_checksum (old_subsummary);
 
-              /* Add current as first in history */
               if (!add_to_history (repo, history_builder, parent, digest_v, subsummary_content, digested_summary_cache,
                                    &history_len, max_history_length, cancellable, error))
                 return FALSE;
 
-              /* Add previous history */
               VarArrayofChecksumRef history = var_subsummary_get_history (old_subsummary);
               gsize len = var_arrayof_checksum_get_length (history);
               for (gsize i = 0; i < len; i++)
@@ -2215,10 +2169,10 @@ generate_summary_index (OstreeRepo   *repo,
 
 static gboolean
 flatpak_repo_gc_digested_summaries (OstreeRepo *repo,
-                                    const char *index_digest,           /* The digest of the current (new) index (if any) */
-                                    const char *old_index_digest,       /* The digest of the previous index (if any) */
-                                    GHashTable *digested_summaries,     /* generated */
-                                    GHashTable *digested_summary_cache, /* generated + referenced */
+                                    const char *index_digest,
+                                    const char *old_index_digest,
+                                    GHashTable *digested_summaries,
+                                    GHashTable *digested_summary_cache,
                                     GCancellable *cancellable,
                                     GError **error)
 {
@@ -2250,7 +2204,6 @@ flatpak_repo_gc_digested_summaries (OstreeRepo *repo,
       if (dent->d_type != DT_REG)
         continue;
 
-      /* Keep it if its an unexpected type */
       ext = strchr (dent->d_name, '.');
       if (ext != NULL)
         {
@@ -2258,13 +2211,11 @@ flatpak_repo_gc_digested_summaries (OstreeRepo *repo,
             {
               g_autofree char *sha256 = g_strndup (dent->d_name, 64);
 
-              /* Keep all the referenced summaries */
               if (g_hash_table_contains (digested_summary_cache, sha256))
                 {
                   g_info ("Keeping referenced summary %s", dent->d_name);
                   continue;
                 }
-              /* Remove rest */
               remove = TRUE;
             }
           else if (strcmp (ext, ".delta") == 0)
@@ -2274,13 +2225,11 @@ flatpak_repo_gc_digested_summaries (OstreeRepo *repo,
                 {
                   g_autofree char *to_sha256 = g_strndup (dash + 1, 64);
 
-                  /* Only keep deltas going to a generated summary */
                   if (g_hash_table_contains (digested_summaries, to_sha256))
                     {
                       g_info ("Keeping delta to generated summary %s", dent->d_name);
                       continue;
                     }
-                  /* Remove rest */
                   remove = TRUE;
                 }
             }
@@ -2289,12 +2238,11 @@ flatpak_repo_gc_digested_summaries (OstreeRepo *repo,
               g_autofree char *digest = g_strndup (dent->d_name, strlen (dent->d_name) - strlen (".idx.sig"));
 
               if (g_strcmp0 (digest, index_digest) == 0)
-                continue; /* Always keep current */
+                continue;
 
               if (g_strcmp0 (digest, old_index_digest) == 0)
-                continue; /* Always keep previous one, to avoid some races */
+                continue;
 
-              /* Remove the rest */
               remove = TRUE;
             }
         }
@@ -2366,7 +2314,7 @@ flatpak_repo_update (OstreeRepo   *repo,
   if (old_index)
     commit_data_cache = populate_commit_data_cache (repo, old_index);
 
-  if (commit_data_cache == NULL) /* No index or failed to load it */
+  if (commit_data_cache == NULL)
     commit_data_cache = commit_data_cache_new ();
 
   if (!ostree_repo_list_static_delta_names (repo, &delta_names, cancellable, error))
@@ -2376,14 +2324,12 @@ flatpak_repo_update (OstreeRepo   *repo,
     summary_arches = g_key_file_get_string_list (config, "flatpak", "summary-arches", NULL, NULL);
 
   summaries = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, g_free);
-  /* These are the ones we generated */
   digested_summaries = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, (GDestroyNotify)g_variant_unref);
-  /* These are the ones generated or references */
   digested_summary_cache = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, (GDestroyNotify)g_variant_unref);
 
   arches = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
   subsets = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
-  g_hash_table_add (subsets, g_strdup ("")); /* Always have everything subset */
+  g_hash_table_add (subsets, g_strdup (""));
 
   GLNX_HASH_TABLE_FOREACH_KV (refs, const char *, ref, const char *, rev)
     {
@@ -2394,7 +2340,6 @@ flatpak_repo_update (OstreeRepo   *repo,
           !g_hash_table_contains (arches, arch))
         g_hash_table_add (arches, g_steal_pointer (&arch));
 
-      /* Add CommitData for flatpak refs that we didn't already pre-populate */
       if (flatpak_is_app_runtime_or_appstream_ref (ref))
         {
           rev_data = g_hash_table_lookup (commit_data_cache, rev);
@@ -2447,7 +2392,6 @@ flatpak_repo_update (OstreeRepo   *repo,
                 return FALSE;
 
               g_hash_table_insert (digested_summaries, g_strdup (digest), g_variant_ref (arch_summary));
-              /* Prime summary cache with generated summaries */
               g_hash_table_insert (digested_summary_cache, g_strdup (digest), g_variant_ref (arch_summary));
               g_hash_table_insert (summaries, g_steal_pointer (&name), g_steal_pointer (&digest));
             }
@@ -2511,7 +2455,6 @@ flatpak_repo_update (OstreeRepo   *repo,
           int repo_dfd = ostree_repo_get_dfd (repo);
           struct stat stbuf;
 
-          /* Ensure we increase (in sec precision) */
           if (fstatat (repo_dfd, "summary.sig", &stbuf, AT_SYMLINK_NOFOLLOW) == 0 &&
               stbuf.st_mtime <= old_compat_sig_mtime)
             {
@@ -2591,8 +2534,6 @@ flatpak_repo_resolve_rev (OstreeRepo    *repo,
   return TRUE;
 }
 
-/* This special cases the ref lookup which by doing a
-   bsearch since the array is sorted */
 gboolean
 flatpak_var_ref_map_lookup_ref (VarRefMapRef   ref_map,
                                 const char    *ref,
@@ -2642,10 +2583,6 @@ flatpak_var_ref_map_lookup_ref (VarRefMapRef   ref_map,
   return FALSE;
 }
 
-/* Find the list of refs which belong to the given @collection_id in @summary.
- * If @collection_id is %NULL, the main refs list from the summary will be
- * returned. If @collection_id doesn’t match any collection IDs in the summary
- * file, %FALSE will be returned. */
 gboolean
 flatpak_summary_find_ref_map (VarSummaryRef summary,
                               const char *collection_id,
@@ -2675,7 +2612,6 @@ flatpak_summary_find_ref_map (VarSummaryRef summary,
   return FALSE;
 }
 
-/* This matches all refs from @collection_id that have ref, followed by '.'  as prefix */
 GPtrArray *
 flatpak_summary_match_subrefs (GVariant          *summary_v,
                                const char        *collection_id,
@@ -2691,10 +2627,8 @@ flatpak_summary_match_subrefs (GVariant          *summary_v,
 
   summary = var_summary_from_gvariant (summary_v);
 
-  /* Work out which refs list to use, based on the @collection_id. */
   if (flatpak_summary_find_ref_map (summary, collection_id, &ref_map))
     {
-      /* Match against the refs. */
       g_autofree char *id = flatpak_decomposed_dup_id (ref);
       g_autofree char *arch = flatpak_decomposed_dup_arch (ref);
       g_autofree char *branch = flatpak_decomposed_dup_branch (ref);
@@ -2714,11 +2648,9 @@ flatpak_summary_match_subrefs (GVariant          *summary_v,
 
           cur = var_ref_map_entry_get_ref (entry);
 
-          /* Must match type */
           if (!g_str_has_prefix (cur, ref_prefix))
             continue;
 
-          /* Must match arch & branch */
           if (!g_str_has_suffix (cur, ref_suffix))
             continue;
 
@@ -2731,11 +2663,9 @@ flatpak_summary_match_subrefs (GVariant          *summary_v,
           if (id_end == NULL)
             continue;
 
-          /* But only prefix of id */
           if (!g_str_has_prefix (id_start, parts_prefix))
             continue;
 
-          /* And no dots (we want to install prefix.$ID, but not prefix.$ID.Sources) */
           id_suffix = id_start + strlen (parts_prefix);
           if (memchr (id_suffix, '.', id_end - id_suffix) != NULL)
             continue;
@@ -2764,7 +2694,6 @@ flatpak_summary_lookup_ref (GVariant      *summary_v,
 
   summary = var_summary_from_gvariant (summary_v);
 
-  /* Work out which refs list to use, based on the @collection_id. */
   if (!flatpak_summary_find_ref_map (summary, collection_id, &ref_map))
     return FALSE;
 
@@ -2850,7 +2779,6 @@ flatpak_parse_repofile (const char   *remote_name,
   if (subset != NULL)
     g_key_file_set_string (config, group, "xa.subset", subset);
 
-  /* Don't use the title from flatpakref files; that's the title of the app */
   if (!from_ref)
     title = g_key_file_get_locale_string (keyfile, FLATPAK_REPO_GROUP,
                                           FLATPAK_REPO_TITLE_KEY, NULL, NULL);
@@ -2967,7 +2895,7 @@ flatpak_parse_repofile (const char   *remote_name,
   if (filter)
     g_key_file_set_string (config, group, "xa.filter", filter);
   else
-    g_key_file_set_string (config, group, "xa.filter", ""); /* Default to override any pre-existing filters */
+    g_key_file_set_string (config, group, "xa.filter", "");
 
   *gpg_data_out = g_steal_pointer (&gpg_data);
 
@@ -3210,7 +3138,7 @@ extract_appstream (OstreeRepo        *repo,
              ".desktop" at the end which we need to strip out. Further complicating
              things, some actual app ids ends in .desktop, such as org.telegram.desktop. */
 
-          component_id_suffix = component_id_text + strlen (id); /* Don't deref before we check for prefix match! */
+          component_id_suffix = component_id_text + strlen (id);
           if (!g_str_has_prefix (component_id_text, id) ||
               (component_id_suffix[0] != 0 && component_id_suffix[0] != '.'))
             {
@@ -3231,7 +3159,6 @@ extract_appstream (OstreeRepo        *repo,
              }
 
 
-          /* We might match other prefixes, so keep on going */
           component = component->next_sibling;
         }
     }
@@ -3348,8 +3275,6 @@ _flatpak_repo_generate_appstream (OstreeRepo   *repo,
         {
           g_autoptr(FlatpakDecomposed) main_ref = NULL;
 
-          /* Include refs that don't match the main arch (e.g. x86_64), if they match
-             the compat arch (e.g. i386) and the main arch version is not in the repo */
           if (compat_arch != NULL && flatpak_decomposed_is_arch (ref, compat_arch))
             main_ref = flatpak_decomposed_new_from_decomposed (ref, 0, NULL, compat_arch, NULL, NULL);
 
@@ -3418,7 +3343,7 @@ _flatpak_repo_generate_appstream (OstreeRepo   *repo,
       g_autofree char *commit_checksum = NULL;
 
       if (*subset != 0 && i == 0)
-        continue; /* No old-style branch for subsets */
+        continue;
 
       if (*subset != 0)
         branch = g_strdup_printf ("%s/%s-%s", branch_prefix, subset, arch);
@@ -3446,7 +3371,6 @@ _flatpak_repo_generate_appstream (OstreeRepo   *repo,
       if (!ostree_repo_write_mtree (repo, mtree, &root, cancellable, error))
         return FALSE;
 
-      /* No need to commit if nothing changed */
       if (parent)
         {
           g_autoptr(GFile) parent_root = NULL;
@@ -3568,7 +3492,6 @@ flatpak_repo_generate_appstream (OstreeRepo   *repo,
 
       g_hash_table_insert (all_commits, flatpak_decomposed_ref (ref), g_variant_ref (commit_v));
 
-      /* Compute list of subsets */
       commit_metadata = var_commit_get_metadata (var_commit_from_gvariant (commit_v));
       if (var_metadata_lookup (commit_metadata, "xa.subsets", NULL, &xa_subsets_v))
         {
@@ -3583,7 +3506,6 @@ flatpak_repo_generate_appstream (OstreeRepo   *repo,
             }
         }
 
-      /* Compute list of arches */
       if (!flatpak_decomposed_is_arches (ref, arches->len, (const char **) arches->pdata))
         {
           new_arch = flatpak_decomposed_dup_arch (ref);
@@ -3602,7 +3524,6 @@ flatpak_repo_generate_appstream (OstreeRepo   *repo,
 
   all_refs_keys = (FlatpakDecomposed **) g_hash_table_get_keys_as_array (all_refs, &n_keys);
 
-  /* Sort refs so that appdata order is stable for e.g. deltas */
   qsort (all_refs_keys, n_keys, sizeof (FlatpakDecomposed *),
          (GCompareFunc) flatpak_decomposed_strcmp_p);
 
@@ -3806,7 +3727,6 @@ flatpak_bundle_load (GFile              *file,
         }
     }
 
-  /* Make a copy of the data so we can return it after freeing the file */
   copy = g_bytes_new (g_variant_get_data (metadata),
                       g_variant_get_size (metadata));
   return g_variant_ref_sink (g_variant_new_from_bytes (g_variant_get_type (metadata),
@@ -3855,7 +3775,6 @@ flatpak_pull_from_bundle (OstreeRepo   *repo,
   if (!ostree_repo_prepare_transaction (repo, NULL, cancellable, error))
     return FALSE;
 
-  /* Don’t need to set the collection ID here, since the remote binds this ref to the collection. */
   ostree_repo_transaction_set_ref (repo, remote, ref, to_checksum);
 
   if (!ostree_repo_static_delta_execute_offline (repo,
@@ -3924,7 +3843,6 @@ flatpak_pull_from_bundle (OstreeRepo   *repo,
 
   if (!metadata_valid)
     {
-      /* Immediately remove this broken commit */
       ostree_repo_set_ref_immediate (repo, remote, ref, NULL, cancellable, NULL);
       return flatpak_fail_error (error, FLATPAK_ERROR_INVALID_DATA, _("Metadata in header and app are inconsistent"));
     }

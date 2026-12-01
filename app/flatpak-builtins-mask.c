@@ -96,7 +96,7 @@ flatpak_builtin_mask (int argc, char **argv, GCancellable *cancellable, GError *
                 return FALSE;
             }
           else if (!flatpak_dir_config_append_pattern (dir, "masked", pattern,
-                                                       FALSE, /* match apps or runtimes */
+                                                       FALSE,
                                                        NULL, error))
             return FALSE;
         }
@@ -120,7 +120,7 @@ flatpak_complete_mask (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* PATTERN */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
       flatpak_complete_options (completion, user_entries);

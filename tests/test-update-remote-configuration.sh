@@ -28,7 +28,6 @@ set -euo pipefail
 skip_without_bwrap
 skip_revokefs_without_fuse
 
-# Configure a repository without a collection ID and pull it locally.
 setup_repo
 install_repo
 
@@ -48,9 +47,6 @@ assert_file_has_content ${FL_DIR}/repo/config '^gpg-verify=true$'
 assert_not_file_has_content ${FL_DIR}/repo/config '^gpg-verify=false$'
 assert_not_file_has_content ${FL_DIR}/repo/config '^collection-id='
 
-# Change its configuration to include a collection ID, update the repository,
-# but don’t mark the collection ID as to be deployed yet. Ensure it doesn’t
-# appear in the client’s configuration.
 echo -e "[core]\ncollection-id=org.test.Collection" >> repos/test/config
 ${FLATPAK} build-export --no-update-summary  ${FL_GPGARGS} --update-appstream repos/test --collection-id org.test.Collection ${DIR} master >&2
 UPDATE_REPO_ARGS="--collection-id=org.test.Collection" update_repo
@@ -66,8 +62,6 @@ assert_not_file_has_content ${FL_DIR}/repo/config '^collection-id='
 
 ok "1 update repo config without deploying collection ID"
 
-# Now mark the collection ID as to be deployed. The client configuration should
-# be updated.
 UPDATE_REPO_ARGS="--collection-id=org.test.Collection --deploy-collection-id" update_repo
 assert_file_has_content repos/test/config '^deploy-collection-id=true$'
 
@@ -79,7 +73,6 @@ assert_file_has_content ${FL_DIR}/repo/config '^gpg-verify=true$'
 assert_not_file_has_content ${FL_DIR}/repo/config '^gpg-verify=false$'
 assert_file_has_content ${FL_DIR}/repo/config '^collection-id=org\.test\.Collection$'
 
-# Try the deploy for sideload only method
 sed -i "s/deploy-collection-id=true//" repos/test/config
 assert_not_file_has_content repos/test/config '^deploy-collection-id=true$'
 
@@ -95,14 +88,6 @@ assert_file_has_content ${FL_DIR}/repo/config '^collection-id=org\.test\.Collect
 
 ok "2 update repo config to deploy collection ID"
 
-# Try updating the collection ID to some other non-empty value on the server.
-# The client should ignore the update (otherwise we have a security vulnerability).
-# We have to manually add refs under the old collection ID so the client can pull
-# using its old collection ID.
-#UPDATE_REPO_ARGS="--collection-id=net.malicious.NewCollection --deploy-collection-id" update_repo
-#for ref in app/org.test.App/$(flatpak --default-arch)/master app/org.test.Hello/$(flatpak --default-arch)/master appstream/$(flatpak --default-arch) ostree-metadata runtime/org.test.Platform/$(flatpak --default-arch)/master; do
-#  ostree --repo=repos/test refs --collections --create=org.test.Collection:$ref $ref
-#done
 ostree --repo=repos/test summary --update --add-metadata="ostree.deploy-collection-id='net.malicious.NewCollection'" >&2
 ${FLATPAK} ${U} update org.test.App master >&2
 

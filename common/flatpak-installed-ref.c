@@ -715,7 +715,6 @@ flatpak_installed_ref_new (FlatpakDecomposed *decomposed,
 {
   FlatpakInstalledRef *ref;
 
-  /* Canonicalize the "no subpaths" case */
   if (subpaths && *subpaths == NULL)
     subpaths = NULL;
 

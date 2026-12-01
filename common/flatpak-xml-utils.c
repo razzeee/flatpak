@@ -394,7 +394,6 @@ flatpak_appstream_xml_filter (FlatpakXml *appstream,
             {
               old = component;
 
-              /* prev_component is same as before */
               component = component->next_sibling;
 
               flatpak_xml_unlink (old, prev_component);
@@ -429,7 +428,6 @@ validate_component (FlatpakXml *component,
 
   id_text = g_strstrip (g_strdup (id_text_node->text));
 
-  /* Drop .desktop file suffix (unless the actual app id ends with .desktop) */
   if (g_str_has_suffix (id_text, ".desktop") &&
       !g_str_has_suffix (id, ".desktop"))
     id_text[strlen (id_text) - strlen (".desktop")] = 0;

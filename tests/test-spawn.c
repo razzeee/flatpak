@@ -134,13 +134,13 @@ main (int argc, char *argv[])
     }
 
   if (!portal_flatpak_call_spawn_sync (portal,
-                                       "/",   /* cwd */
+                                       "/",
                                        (const char * const *) &argv[1],
                                        g_variant_new ("a{uh}", NULL),
                                        g_variant_new ("a{ss}", NULL),
                                        flags,
                                        spawn_options,
-                                       NULL, /* fd list */
+                                       NULL,
                                        &pid,
                                        &fds_out,
                                        NULL,

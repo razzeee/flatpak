@@ -32,4 +32,4 @@ gboolean flatpak_parse_appdata (const char  *appdata,
                                 char       **content_rating_type,
                                 GHashTable **content_rating);
 
-#endif /* __FLATPAK_APPDATA_PRIVATE_H__ */
+#endif

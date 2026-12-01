@@ -76,10 +76,8 @@ static FlatpakCommand commands[] = {
   { N_(" Manage installed applications and runtimes") },
   { "install", N_("Install an application or runtime"), flatpak_builtin_install, flatpak_complete_install },
   { "update", N_("Update an installed application or runtime"), flatpak_builtin_update, flatpak_complete_update },
-  /* Alias upgrade to update to help users of yum/dnf */
   { "upgrade", NULL, flatpak_builtin_update, flatpak_complete_update, TRUE },
   { "uninstall", N_("Uninstall an installed application or runtime"), flatpak_builtin_uninstall, flatpak_complete_uninstall },
-  /* Alias remove to uninstall to help users of yum/dnf/apt */
   { "remove", NULL, flatpak_builtin_uninstall, flatpak_complete_uninstall, TRUE },
   { "mask", N_("Mask out updates and automatic installation"), flatpak_builtin_mask, flatpak_complete_mask },
   { "pin", N_("Pin a runtime to prevent automatic removal"), flatpak_builtin_pin, flatpak_complete_pin },
@@ -250,15 +248,12 @@ check_environment (void)
   int i;
   int rows, cols;
 
-  /* Only print warnings on ttys */
   if (!flatpak_fancy_output ())
     return;
 
-  /* Don't recommend restarting the session when we're not in one */
   if (!g_getenv ("DBUS_SESSION_BUS_ADDRESS"))
     return;
 
-  /* Avoid interfering with tests */
   if (g_getenv ("FLATPAK_SYSTEM_DIR") || g_getenv ("FLATPAK_USER_DIR"))
     return;
 
@@ -344,14 +339,12 @@ flatpak_option_context_parse (GOptionContext     *context,
 
   g_option_context_add_main_entries (context, global_entries, NULL);
 
-  /* We never want help output to interrupt completion */
   if (is_in_complete)
     g_option_context_set_help_enabled (context, FALSE);
 
   if (!g_option_context_parse (context, argc, argv, error))
     return FALSE;
 
-  /* We never want verbose output in the complete case, that breaks completion */
   if (is_in_complete)
     {
       g_log_set_default_handler (no_message_handler, NULL);
@@ -389,12 +382,6 @@ flatpak_option_context_parse (GOptionContext     *context,
 
       if (!(flags & FLATPAK_BUILTIN_FLAG_ONE_DIR))
         {
-          /*
-           * FLATPAK_BUILTIN_FLAG_STANDARD_DIRS or FLATPAK_BUILTIN_FLAG_ALL_DIRS
-           * must be set.
-           */
-
-          /* If nothing is set, then we put the system dir first, which can be used as the default */
           if (opt_system || (!opt_user && opt_installations == NULL))
             g_ptr_array_add (dirs, flatpak_dir_get_system_default ());
 
@@ -407,7 +394,6 @@ flatpak_option_context_parse (GOptionContext     *context,
                 {
                   FlatpakDir *installation_dir = NULL;
 
-                  /* Already included the default system installation */
                   if (opt_system && g_strcmp0 (opt_installations[i], "default") == 0)
                     continue;
 
@@ -425,7 +411,6 @@ flatpak_option_context_parse (GOptionContext     *context,
               g_autoptr(GPtrArray) system_dirs = NULL;
 
               g_ptr_array_set_size (dirs, 0);
-              /* The first dir should be the default */
               g_ptr_array_add (dirs, flatpak_dir_get_system_default ());
               g_ptr_array_add (dirs, flatpak_dir_get_user ());
 
@@ -442,7 +427,7 @@ flatpak_option_context_parse (GOptionContext     *context,
                 }
             }
         }
-      else /* FLATPAK_BUILTIN_FLAG_ONE_DIR */
+      else
         {
           FlatpakDir *dir;
 
@@ -515,14 +500,8 @@ extract_command (int         *argc,
   const char *command_name = NULL;
   int in, out;
 
-  /*
-   * Parse the global options. We rearrange the options as
-   * necessary, in order to pass relevant options through
-   * to the commands, but also have them take effect globally.
-   */
   for (in = 1, out = 1; in < *argc; in++, out++)
     {
-      /* The non-option is the command, take it out of the arguments */
       if (argv[in][0] != '-')
         {
           if (command_name == NULL)
@@ -775,7 +754,6 @@ flatpak_run (int      argc,
                   g_autoptr(GPtrArray) new_dirs = g_ptr_array_new_with_free_func (g_free);  /* (element-type filename) */
                   g_autofree gchar *new_dirs_joined = NULL;
 
-                  /* Work out the set of installations we want in the environment. */
                   if (!opt_print_system_only)
                     {
                       g_autoptr(GFile) home_installation_location = flatpak_get_user_base_dir_location ();
@@ -792,8 +770,6 @@ flatpak_run (int      argc,
                   for (gsize i = 0; i < system_installation_locations->len; i++)
                     g_ptr_array_add (installations, g_file_get_path (system_installation_locations->pdata[i]));
 
-                  /* Get the export path for each installation, and filter out
-                   * ones which are already listed in @xdg_data_dirs. */
                   for (gsize i = 0; i < installations->len; i++)
                     {
                       g_autofree gchar *share_path = g_build_filename (installations->pdata[i], "exports", "share", NULL);
@@ -805,12 +781,10 @@ flatpak_run (int      argc,
                       g_ptr_array_add (new_dirs, g_steal_pointer (&share_path));
                     }
 
-                  /* Add the rest of the existing @xdg_data_dirs to the new list. */
                   for (gsize i = 0; xdg_data_dirs[i] != NULL; i++)
                     g_ptr_array_add (new_dirs, g_strdup (xdg_data_dirs[i]));
                   g_ptr_array_add (new_dirs, NULL);
 
-                  /* Print in a format suitable for a system environment generator. */
                   new_dirs_joined = g_strjoinv (":", (gchar **) new_dirs->pdata);
                   g_print ("XDG_DATA_DIRS=%s\n", new_dirs_joined);
 
@@ -832,8 +806,6 @@ flatpak_run (int      argc,
   prgname = g_strdup_printf ("%s %s", g_get_prgname (), command_name);
   g_set_prgname (prgname);
 
-  /* Only print environment warnings in some commonly used interactive operations so we
-     avoid messing up output in commands where you might parse the output. */
   if (g_strcmp0 (command->name, "install") == 0 ||
       g_strcmp0 (command->name, "update") == 0 ||
       g_strcmp0 (command->name, "remote-add") == 0 ||
@@ -868,7 +840,6 @@ flatpak_run (int      argc,
 
   success = TRUE;
 out:
-  /* Note: We allow failures with NULL error (it means don't print anything), useful when e.g. the user aborted */
   g_assert (!success || error == NULL);
 
   if (error)

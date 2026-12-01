@@ -237,7 +237,6 @@ flatpak_name_matches_one_wildcard_prefix (const char         *name,
   const char *remainder;
   gsize longest_match_len = 0;
 
-  /* Find longest valid match */
   for (; *iter != NULL; ++iter)
     {
       const char *prefix = *iter;
@@ -433,8 +432,6 @@ out:
 }
 
 
-/* Dashes are only valid in the last part of the app id, so
-   we replace them with underscore so we can suffix the id */
 char *
 flatpak_make_valid_id_prefix (const char *orig_id)
 {
@@ -539,7 +536,6 @@ flatpak_compare_ref (const char *ref1, const char *ref2)
   int res;
   int i;
 
-  /* Skip first element and do per-segment compares for rest */
   for (i = 0; i < 3; i++)
     {
       ref1 = skip_segment (ref1);
@@ -560,9 +556,6 @@ struct _FlatpakDecomposed {
   guint16 branch_offset;
   char *data;
 
-  /* This is only used when we're directly manipulating sideload repos, by giving
-   * a file:// uri as the remote name. Typically we don't really care about collection ids
-   * internally in flatpak as we use refs tied to a remote. */
   char *collection_id;
 };
 
@@ -649,7 +642,6 @@ _flatpak_decomposed_new (char            *ref,
   gsize len;
   FlatpakDecomposed *decomposed;
 
-  /* We want to use uint16 to store offset, so fail on uselessly large refs */
   len = strlen (ref);
   if (len > 0xffff)
     {
@@ -740,7 +732,6 @@ _flatpak_decomposed_new (char            *ref,
     {
       char *inline_data;
 
-      /* Store the dup:ed ref inline */
       decomposed = g_malloc (sizeof (FlatpakDecomposed) + strlen (ref) + 1);
       inline_data = (char *)decomposed + sizeof (FlatpakDecomposed);
 
@@ -907,7 +898,6 @@ _flatpak_decomposed_new_from_decomposed (FlatpakDecomposed  *old,
       return NULL;
     }
 
-  /* Store the ref inline */
   decomposed = g_malloc (sizeof (FlatpakDecomposed) + ref_len + 1);
   inline_data = (char *)decomposed + sizeof (FlatpakDecomposed);
 
@@ -1221,22 +1211,21 @@ slashed_str_equal (const char *slashed_str, const char *str)
     {
       char s_c = *slashed_str;
       if (s_c == '/')
-        return FALSE; /* slashed_str stopped early */
+        return FALSE;
 
       if (s_c != c)
-        return FALSE; /* slashed_str not same */
+        return FALSE;
 
       str++;
       slashed_str++;
     }
 
-  if (*slashed_str != '/') /* str stopped early */
+  if (*slashed_str != '/')
     return FALSE;
 
   return TRUE;
 }
 
-/* These are for refs, so ascii case only */
 static gboolean
 slashed_str_strcasestr (const char *haystack,
                         gsize haystack_len,
@@ -1418,7 +1407,6 @@ flatpak_decomposed_id_is_subref_of (FlatpakDecomposed  *ref,
   gsize parent_id_len;
   const char *parent_id = flatpak_decomposed_peek_id (parent_ref, &parent_id_len);
 
-  /* All subrefs are runtimes, even for apps */
   if (!flatpak_decomposed_is_runtime (ref))
     return FALSE;
 
@@ -1428,7 +1416,7 @@ flatpak_decomposed_id_is_subref_of (FlatpakDecomposed  *ref,
   /* Guaranteed to have a dot in it from the above check, so strip last element  */
   while (ref_id[ref_id_len-1] != '.')
     ref_id_len--;
-  ref_id_len--; /* And strip dot */
+  ref_id_len--;
 
   /* Any dashes in the last element of parent_id got converted to
      underscores to make it a valid prefix, so custom compare here. */
@@ -1446,7 +1434,6 @@ flatpak_decomposed_id_is_subref_of (FlatpakDecomposed  *ref,
         return FALSE;
     }
 
-  /* Check the rest of the ref */
   return strcmp (flatpak_decomposed_peek_arch (ref, NULL),
                  flatpak_decomposed_peek_arch (parent_ref, NULL)) == 0;
 }
@@ -1502,7 +1489,6 @@ flatpak_decomposed_is_arches (FlatpakDecomposed  *ref,
   return FALSE;
 }
 
-/* We can add a getter for this, because the branch is last so guaranteed to be null-terminated */
 const char *
 flatpak_decomposed_get_branch (FlatpakDecomposed  *ref)
 {
@@ -1747,7 +1733,7 @@ flatpak_get_arch_for_ref (const char *ref)
   if (g_str_has_prefix (ref, "appstream/") ||
       g_str_has_prefix (ref, "appstream2/"))
     {
-      const char *rest = strchr (ref, '/') + 1; /* Guaranteed to exist per above check */
+      const char *rest = strchr (ref, '/') + 1;
       const char *dash = strrchr (rest, '-'); /*  Subset appstream refs are appstream2/$subset-$arch */
       if (dash != NULL)
         rest = dash + 1;
@@ -1759,13 +1745,13 @@ flatpak_get_arch_for_ref (const char *ref)
       const char *slash;
       const char *arch;
 
-      slash = strchr (ref, '/') + 1; /* Guaranteed to exist per above check */
-      slash = strchr (slash, '/'); /* Skip id */
+      slash = strchr (ref, '/') + 1;
+      slash = strchr (slash, '/');
       if (slash == NULL)
         return NULL;
       arch = slash + 1;
 
-      slash = strchr (arch, '/'); /* skip to end arch */
+      slash = strchr (arch, '/');
       if (slash == NULL)
         return NULL;
 

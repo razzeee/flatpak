@@ -10,7 +10,6 @@ setup_document_portal
 setup_repo
 install_repo
 
-# Exercise different host and sandbox runtime paths.
 assert_not_streq "$XDG_RUNTIME_DIR" "/run/user/$(id -u)"
 mkdir -p "$TEST_DATA_DIR/forwarded/directory with spaces"
 file="$TEST_DATA_DIR/forwarded/file with spaces.txt"

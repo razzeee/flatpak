@@ -41,4 +41,4 @@ char * flatpak_realpath (const char  *path,
                          GError     **error);
 char * flatpak_canonicalize_filename (const char *path);
 
-#endif /* __FLATPAK_UTILS_BASE_H__ */
+#endif

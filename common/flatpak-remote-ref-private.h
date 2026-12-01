@@ -34,4 +34,4 @@ FlatpakRemoteRef *flatpak_remote_ref_new (FlatpakDecomposed *ref,
                                           const char         *collection_id,
                                           FlatpakRemoteState *remote_state);
 
-#endif /* __FLATPAK_REMOTE_REF_PRIVATE_H__ */
+#endif

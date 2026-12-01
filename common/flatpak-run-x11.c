@@ -46,7 +46,6 @@ xauth_entry_should_propagate (const Xauth *xa,
                               const char  *local_hostname,
                               const char  *number)
 {
-  /* ensure entry isn't for a different type of access */
   if (family != FamilyWild && xa->family != family && xa->family != FamilyWild)
     return FALSE;
 
@@ -57,7 +56,6 @@ xauth_entry_should_propagate (const Xauth *xa,
        !auth_streq (remote_hostname, xa->address, xa->address_length)))
     return FALSE;
 
-  /* ensure entry is for this machine */
   if (xa->family == FamilyLocal && !auth_streq (local_hostname, xa->address, xa->address_length))
     {
       /* OpenSUSE inherits the hostname value from DHCP without updating
@@ -78,7 +76,6 @@ xauth_entry_should_propagate (const Xauth *xa,
         return FALSE;
     }
 
-  /* ensure entry is for this session */
   if (xa->number != NULL && !auth_streq (number, xa->number, xa->number_length))
     return FALSE;
 
@@ -137,14 +134,14 @@ write_xauth (int family,
 
   fclose (f);
 }
-#else /* !ENABLE_XAUTH */
+#else
 
 /* When not doing Xauth, any distinct values will do, but use the same
  * ones Xauth does so that we can refer to them in our unit test. */
 #define FamilyLocal (256)
 #define FamilyWild (65535)
 
-#endif /* !ENABLE_XAUTH */
+#endif
 
 /*
  * @family: (out) (not optional):
@@ -306,7 +303,6 @@ flatpak_run_add_x11_args (FlatpakBwrap         *bwrap,
           FILE *output = fdopen (xauth_tmpf.fd, "wb");
           if (output != NULL)
             {
-              /* fd is now owned by output, steal it from the tmpfile */
               int tmp_fd = dup (g_steal_fd (&xauth_tmpf.fd));
               if (tmp_fd != -1)
                 {

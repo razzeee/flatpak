@@ -172,4 +172,4 @@ char * flatpak_build_app_ref (const char *app,
                               const char *arch);
 
 
-#endif /* __FLATPAK_REF_UTILS_H__ */
+#endif

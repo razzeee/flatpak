@@ -47,4 +47,4 @@ FlatpakImageSource *flatpak_image_collection_lookup_digest (FlatpakImageCollecti
 
 GPtrArray *flatpak_image_collection_get_sources (FlatpakImageCollection *self);
 
-#endif /* __FLATPAK_IMAGE_COLLECTION_H__ */
+#endif

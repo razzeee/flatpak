@@ -253,7 +253,6 @@ flatpak_find_current_ref_in (GPtrArray    *dirs,
         g_hash_table_add (selected_system_ids, (gpointer) flatpak_dir_get_id (dir));
     }
 
-  /* Search the selected system installations in priority order. */
   system_dirs = flatpak_dir_get_system_list (cancellable, error);
   if (system_dirs == NULL)
     return NULL;
@@ -345,11 +344,6 @@ flatpak_find_deploy_for_ref (const char   *ref,
   if (dirs == NULL)
     return NULL;
 
-  /* If an custom dir was passed, use that instead of the user dir.
-   * This is used when running apply-extra-data where if the target
-   * is a custom installation location the regular user one may not
-   * have the (possibly just installed in this transaction) runtime.
-   */
   if (opt_user_dir)
     g_ptr_array_insert (dirs, 0, g_object_ref (opt_user_dir));
   else

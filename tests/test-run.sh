@@ -25,12 +25,8 @@ set -euo pipefail
 skip_without_bwrap
 skip_revokefs_without_fuse
 
-# Use stable rather than master as the branch so we can test that the run
-# command automatically finds the branch correctly
 setup_repo "" "" stable
 install_repo "" stable
-
-# Verify that app is correctly installed
 
 assert_has_dir $FL_DIR/app/org.test.Hello
 assert_has_symlink $FL_DIR/app/org.test.Hello/current
@@ -45,7 +41,6 @@ assert_has_dir $FL_DIR/app/org.test.Hello/$ARCH/stable/active/export
 assert_has_file $FL_DIR/exports/share/applications/org.test.Hello.desktop
 assert_has_file $FL_DIR/exports/share/metainfo/org.test.Hello.metainfo.xml
 assert_has_file $FL_DIR/exports/share/metainfo/org.test.Hello.cmd.appdata.xml
-# Ensure Exec key is rewritten
 assert_file_has_content $FL_DIR/exports/share/applications/org.test.Hello.desktop "^Exec=.*flatpak run --branch=stable --arch=$ARCH --command=hello\.sh org\.test\.Hello$"
 assert_has_file $FL_DIR/exports/share/gnome-shell/search-providers/org.test.Hello.search-provider.ini
 assert_file_has_content $FL_DIR/exports/share/gnome-shell/search-providers/org.test.Hello.search-provider.ini "^DefaultDisabled=true$"
@@ -69,7 +64,6 @@ ok "install"
 if command -v update-desktop-database >/dev/null &&
    command -v update-mime-database >/dev/null &&
    command -v gtk-update-icon-cache >/dev/null; then
-    # Ensure triggers ran
     assert_has_file $FL_DIR/exports/share/applications/mimeinfo.cache
     assert_file_has_content $FL_DIR/exports/share/applications/mimeinfo.cache x-test/Hello
     assert_has_file $FL_DIR/exports/share/icons/hicolor/icon-theme.cache
@@ -239,14 +233,6 @@ ARGS="--share=ipc" run_sh org.test.Hello readlink /proc/self/ns/ipc > shared_ipc
 assert_not_streq "$(cat unshared_ipc_ns)" "$(readlink /proc/self/ns/ipc)"
 assert_streq "$(cat shared_ipc_ns)" "$(readlink /proc/self/ns/ipc)"
 
-# We try the filesystem namespace tests several times with different
-# shared-or-not directories, because:
-# - --filesystem=/foo doesn't work if /foo is read-only in the container
-#   (notably, --filesystem=/usr/... won't work)
-# - --filesystem=host doesn't expose either /usr or /var/... or /var/tmp
-#   from the host because they're on the list of things we expect to be
-#   supplied by the container
-
 test_filesystem_binding () {
     local dir="$1"
 
@@ -283,8 +269,6 @@ mkdir "${TEST_DATA_DIR}/shareable"
 cp "${test_builddir}/package_version.txt" "${TEST_DATA_DIR}/shareable/"
 test_filesystem_binding "${TEST_DATA_DIR}/shareable"
 
-# We don't want to pollute the home directory unprompted, but the user
-# can opt-in by creating this directory.
 if [ -e "${HOME}/.flatpak-tests" ]; then
     cp "${test_builddir}/package_version.txt" "${HOME}/.flatpak-tests/"
     test_filesystem_binding "${HOME}/.flatpak-tests"
@@ -374,7 +358,6 @@ make_updated_app "" "" stable UPDATED2
 
 OLD_COMMIT=`${FLATPAK} ${U} info --show-commit org.test.Hello`
 
-# We should ignore the update (and warn) by default
 ${FLATPAK} ${U} install -y test-repo org.test.Hello >& install_stderr
 
 NEW_COMMIT=`${FLATPAK} ${U} info --show-commit org.test.Hello`
@@ -382,7 +365,6 @@ NEW_COMMIT=`${FLATPAK} ${U} info --show-commit org.test.Hello`
 assert_streq "$OLD_COMMIT" "$NEW_COMMIT"
 assert_file_has_content install_stderr 'org.test.Hello/.* is already installed'
 
-# But --or-update should do the update
 ${FLATPAK} ${U} install -y --or-update test-repo org.test.Hello >&2
 
 NEW_COMMIT=`${FLATPAK} ${U} info --show-commit org.test.Hello`
@@ -454,7 +436,6 @@ assert_not_has_file $FL_DIR/app/org.test.Split/$ARCH/stable/active/files/nope
 ${FLATPAK} build-export --no-update-summary ${FL_GPGARGS} repos/test ${DIR} stable >&2
 update_repo
 
-# Test reusing the old subpath list
 ${FLATPAK} ${U} update -y org.test.Split >&2
 
 COMMIT=`${FLATPAK} ${U} info --show-commit org.test.Split`
@@ -511,10 +492,6 @@ update_repo
 
 ${FLATPAK} ${U} update -y org.test.OldVersion >&2
 
-# Make sure a multi-ref update succeeds even if some update requires a newer version
-# Note that updates are in alphabetical order, so CurrentVersion will be pulled first
-# and should not block a successful install of OldVersion later
-
 DIR=`mktemp -d`
 ${FLATPAK} build-init ${DIR} org.test.CurrentVersion org.test.Platform org.test.Platform stable >&2
 touch ${DIR}/files/updated
@@ -542,7 +519,6 @@ ${FLATPAK} build-init app org.test.Writable org.test.Platform org.test.Platform 
 mkdir -p app/files/a-dir
 chmod a+rwx app/files/a-dir
 ${FLATPAK} build-finish --command=hello.sh app >&2
-# Note: not --canonical-permissions
 ${FLATPAK} build-export -vv  --no-update-summary --disable-sandbox --files=files repos/test app stable >&2
 ostree --repo=repos/test commit  --keep-metadata=xa.metadata --owner-uid=0 --owner-gid=0  --no-xattrs  ${FL_GPGARGS} --branch=app/org.test.Writable/$ARCH/stable app >&2
 update_repo
@@ -562,7 +538,6 @@ mkdir -p app/files/
 touch app/files/exe
 chmod u+s app/files/exe
 ${FLATPAK} build-finish --command=hello.sh app >&2
-# Note: not --canonical-permissions
 ${FLATPAK} build-export -vv  --no-update-summary --disable-sandbox --files=files repos/test app stable >&2
 ostree -v --repo=repos/test commit --keep-metadata=xa.metadata --owner-uid=0 --owner-gid=0 --no-xattrs  ${FL_GPGARGS} --branch=app/org.test.Setuid/$ARCH/stable app >&2
 update_repo
@@ -647,20 +622,16 @@ echo "via-var-cache" > /var/cache/via-var-cache
 echo "via-var-config" > /var/config/via-var-config
 echo "via-var-data" > /var/data/via-var-data
 ' >&2
-# $HOME and $app_dir in the sandbox are both the same as $app_dir outside
 assert_file_has_content "$app_dir/via-HOME" '^via-HOME$'
 assert_file_has_content "$app_dir/via-var-app" '^via-var-app$'
-# $app_dir/.cache, $app_dir/cache, /var/cache are the same place
 assert_file_has_content "$app_dir/cache/via-XDG_CACHE_HOME" '^via-XDG_CACHE_HOME$'
 assert_file_has_content "$app_dir/cache/via-.cache" '^via-\.cache$'
 assert_file_has_content "$app_dir/cache/via-cache" '^via-cache$'
 assert_file_has_content "$app_dir/cache/via-var-cache" '^via-var-cache$'
-# Same for config
 assert_file_has_content "$app_dir/config/via-XDG_CONFIG_HOME" '^via-XDG_CONFIG_HOME$'
 assert_file_has_content "$app_dir/config/via-.config" '^via-\.config$'
 assert_file_has_content "$app_dir/config/via-config" '^via-config$'
 assert_file_has_content "$app_dir/config/via-var-config" '^via-var-config$'
-# Same for data, except the canonical name is .local/share
 assert_file_has_content "$app_dir/data/via-XDG_DATA_HOME" '^via-XDG_DATA_HOME$'
 assert_file_has_content "$app_dir/data/via-.local-share" '^via-\.local-share$'
 assert_file_has_content "$app_dir/data/via-data" '^via-data$'
@@ -671,11 +642,9 @@ assert_file_has_content "$app_dir/data/via-var-data" '^via-var-data$'
 run --command=sh --persist=. org.test.Hello -c 'readlink -f ~/.cache' > "$app_dir/cache/realpath"
 echo "$(readlink -f "$HOME")/.cache" > "$app_dir/cache/expected-realpath"
 diff -u "$app_dir/cache/expected-realpath" "$app_dir/cache/realpath" >&2
-# Similarly $XDG_CONFIG_HOME canonicalizes to $HOME/.config
 run --command=sh --persist=. org.test.Hello -c 'readlink -f ~/.config' > "$app_dir/config/realpath"
 echo "$(readlink -f "$HOME")/.config" > "$app_dir/config/expected-realpath"
 diff -u "$app_dir/config/expected-realpath" "$app_dir/config/realpath" >&2
-# Similarly $XDG_DATA_HOME canonicalizes to $HOME/.local/share
 run --command=sh --persist=. org.test.Hello -c 'readlink -f ~/.local/share' > "$app_dir/data/realpath"
 echo "$(readlink -f "$HOME")/.local/share" > "$app_dir/data/expected-realpath"
 diff -u "$app_dir/data/expected-realpath" "$app_dir/data/realpath" >&2

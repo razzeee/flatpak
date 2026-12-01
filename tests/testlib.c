@@ -125,7 +125,6 @@ replace_tokens (const char *in_path,
 
       if (first_at == NULL)
         {
-          /* no more @token@s, append [iter..end] and stop */
           g_string_append (buffer, iter);
           break;
         }
@@ -135,11 +134,9 @@ replace_tokens (const char *in_path,
       if (second_at == NULL)
         g_error ("Unterminated @token@ in %s: %s", in_path, first_at);
 
-      /* append the literal text [iter..first_at - 1], if non-empty */
       if (first_at != iter)
         g_string_append_len (buffer, iter, first_at - iter);
 
-      /* append the replacement for [first_at..second_at] if known */
       if (g_str_has_prefix (first_at, "@testdir@"))
         {
           g_autofree char *testdir = g_test_build_filename (G_TEST_DIST, ".", NULL);
@@ -152,7 +149,6 @@ replace_tokens (const char *in_path,
                    in_path, (int) (second_at - first_at) + 1, first_at);
         }
 
-      /* continue to process [second_at + 1..end] */
       iter = second_at + 1;
     }
 
@@ -198,7 +194,6 @@ tests_dbus_daemon_setup (TestsDBusDaemon *self)
   address_pipe = g_subprocess_get_stdout_pipe (self->dbus_daemon);
   g_assert_nonnull (address_pipe);
 
-  /* Crash if it takes too long to get the address */
   alarm (30);
 
   while (strchr (address_buffer, '\n') == NULL)
@@ -215,7 +210,6 @@ tests_dbus_daemon_setup (TestsDBusDaemon *self)
       g_assert_no_error (error);
     }
 
-  /* Disable alarm */
   alarm (0);
 
   newline = strchr (address_buffer, '\n');

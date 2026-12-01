@@ -15,7 +15,6 @@ directory="$TEST_DATA_DIR/documents/exported directory"
 printf 'existing content\n' > "$existing"
 printf 'directory content\n' > "$directory/child.txt"
 
-# Exercise Add and AddFull as controls for the AddNamed reply parser below.
 document=$($FLATPAK document-export --app=org.test.Hello "$existing")
 assert_streq "$(cat "$document")" "existing content"
 ok "export an existing file"

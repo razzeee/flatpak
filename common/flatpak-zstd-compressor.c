@@ -88,7 +88,6 @@ flatpak_zstd_compressor_convert (GConverter *converter,
   if (flags & G_CONVERTER_INPUT_AT_END && res == 0)
     return G_CONVERTER_FINISHED;
 
-  /* We should make some progress */
   g_assert (input.pos != 0 || output.pos != 0);
   return G_CONVERTER_CONVERTED;
 

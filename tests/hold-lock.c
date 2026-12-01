@@ -191,7 +191,6 @@ main (int argc,
 
   ret = EX_UNAVAILABLE;
 
-  /* Self-destruct when parent exits */
   if (prctl (PR_SET_PDEATHSIG, SIGTERM, 0, 0, 0) != 0)
     {
       glnx_throw_errno_prefix (error,
@@ -199,7 +198,6 @@ main (int argc,
       goto out;
     }
 
-  /* Signal to caller that we are ready */
   fclose (stdout);
 
   while (TRUE)

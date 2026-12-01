@@ -116,7 +116,7 @@ flatpak_builtin_remote_delete (int argc, char **argv, GCancellable *cancellable,
           if (!flatpak_transaction_run (transaction, cancellable, error))
             {
               if (g_error_matches (*error, FLATPAK_ERROR, FLATPAK_ERROR_ABORTED))
-                g_clear_error (error);  /* Don't report on stderr */
+                g_clear_error (error);
 
               return FALSE;
             }
@@ -126,7 +126,6 @@ flatpak_builtin_remote_delete (int argc, char **argv, GCancellable *cancellable,
     }
 
   if (g_str_has_suffix (remote_name, "-origin") && removed_all_refs)
-    // The remote has already been deleted because all its refs were deleted.
     return TRUE;
 
   if (!flatpak_dir_remove_remote (preferred_dir, opt_force, remote_name,
@@ -151,7 +150,7 @@ flatpak_complete_remote_delete (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* REMOTE */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, delete_options);
       flatpak_complete_options (completion, user_entries);

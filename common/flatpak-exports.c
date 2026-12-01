@@ -98,7 +98,7 @@ make_relative (const char *base, const char *path)
   return g_string_free (s, FALSE);
 }
 
-#define FAKE_MODE_DIR -1 /* Ensure a dir, either on tmpfs or mapped parent */
+#define FAKE_MODE_DIR -1
 #define FAKE_MODE_TMPFS FLATPAK_FILESYSTEM_MODE_NONE
 #define FAKE_MODE_SYMLINK G_MAXINT
 
@@ -315,7 +315,6 @@ path_parent_is_mapped (const char **keys,
   guint i;
   gboolean is_mapped = FALSE;
 
-  /* The keys are sorted so shorter (i.e. parents) are first */
   for (i = 0; i < n_keys; i++)
     {
       const char *mounted_path = keys[i];
@@ -326,7 +325,6 @@ path_parent_is_mapped (const char **keys,
       if (flatpak_has_path_prefix (path, mounted_path) &&
           (strcmp (path, mounted_path) != 0))
         {
-          /* FAKE_MODE_DIR has same mapped value as parent */
           if (ep->mode == FAKE_MODE_DIR)
             continue;
 
@@ -348,7 +346,6 @@ path_is_mapped (const char **keys,
   gboolean is_mapped = FALSE;
   gboolean is_readonly = FALSE;
 
-  /* The keys are sorted so shorter (i.e. parents) are first */
   for (i = 0; i < n_keys; i++)
     {
       const char *mounted_path = keys[i];
@@ -358,7 +355,6 @@ path_is_mapped (const char **keys,
 
       if (flatpak_has_path_prefix (path, mounted_path))
         {
-          /* FAKE_MODE_DIR has same mapped value as parent */
           if (ep->mode == FAKE_MODE_DIR)
             continue;
 
@@ -564,7 +560,6 @@ flatpak_exports_append_bwrap_args (FlatpakExports *exports,
           g_autofree char *run_host_subdir = NULL;
 
           g_assert (subdir[0] == '/');
-          /* e.g. /run/host/lib32 */
           run_host_subdir = g_strconcat ("/run/host", subdir, NULL);
           target = flatpak_exports_readlink_in_host (exports, subdir, NULL);
 
@@ -746,7 +741,7 @@ flatpak_exports_path_get_mode_full (FlatpakExports *exports,
             }
         }
       else if (parts[i + 1] == NULL)
-        return FLATPAK_FILESYSTEM_MODE_NONE; /* Last part was not mapped */
+        return FLATPAK_FILESYSTEM_MODE_NONE;
     }
 
   if (is_readonly)
@@ -755,7 +750,6 @@ flatpak_exports_path_get_mode_full (FlatpakExports *exports,
   return FLATPAK_FILESYSTEM_MODE_READ_WRITE;
 }
 
-/* Returns FLATPAK_FILESYSTEM_MODE_NONE if not visible */
 FlatpakFilesystemMode
 flatpak_exports_path_get_mode (FlatpakExports *exports,
                                const char     *path)
@@ -860,7 +854,7 @@ check_if_autofs_works (FlatpakExports *exports,
     {
       /* Note: open, close and _exit are signal-async-safe, so it is ok to call in the child after fork */
 
-      close (selfpipe[0]); /* Close unused read end */
+      close (selfpipe[0]);
 
       int dir_fd = flatpak_exports_open_in_host_async_signal_safe (exports,
                                                                    path,
@@ -868,10 +862,8 @@ check_if_autofs_works (FlatpakExports *exports,
       _exit (dir_fd == -1 ? 1 : 0);
     }
 
-  /* Parent */
-  close (selfpipe[1]);  /* Close unused write end */
+  close (selfpipe[1]);
 
-  /* 200 msec timeout*/
   timeout.tv_sec = 0;
   timeout.tv_usec = 200 * 1000;
 
@@ -881,7 +873,7 @@ check_if_autofs_works (FlatpakExports *exports,
 
   close (selfpipe[0]);
 
-  if (res == -1 /* Error */ || res == 0) /* Timeout */
+  if (res == -1  || res == 0)
     {
       /* Kill, but then waitpid to avoid zombie */
       kill (pid, SIGKILL);
@@ -890,7 +882,7 @@ check_if_autofs_works (FlatpakExports *exports,
   if (waitpid (pid, &wstatus, 0) != pid)
     return FALSE;
 
-  if (res == -1 /* Error */ || res == 0) /* Timeout */
+  if (res == -1  || res == 0)
     return FALSE;
 
   if (!WIFEXITED (wstatus) || WEXITSTATUS (wstatus) != 0)
@@ -943,7 +935,6 @@ _exports_path_expose (FlatpakExports *exports,
       return FALSE;
     }
 
-  /* Check if it exists at all */
   o_path_fd = flatpak_exports_open_in_host (exports, path, O_PATH | O_NOFOLLOW);
 
   if (o_path_fd == -1)
@@ -966,7 +957,6 @@ _exports_path_expose (FlatpakExports *exports,
                        _("Unable to get file type of \"%s\": %s"),
                        path, g_strerror (errno));
 
-  /* Don't expose weird things */
   if (!(S_ISDIR (st.st_mode) ||
         S_ISREG (st.st_mode) ||
         S_ISLNK (st.st_mode) ||

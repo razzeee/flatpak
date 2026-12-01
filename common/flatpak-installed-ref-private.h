@@ -46,4 +46,4 @@ FlatpakInstalledRef *flatpak_installed_ref_new (FlatpakDecomposed *ref,
                                                 const char  *appdata_content_rating_type,
                                                 GHashTable  *appdata_content_rating);
 
-#endif /* __FLATPAK_INSTALLED_REF_PRIVATE_H__ */
+#endif

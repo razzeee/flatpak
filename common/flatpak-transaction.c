@@ -102,7 +102,6 @@ struct _FlatpakTransactionOperation
 
   char                           *remote;
   FlatpakDecomposed              *ref;
-  /* NULL means unspecified (normally keep whatever was there before), [] means force everything */
   char                          **subpaths;
   char                          **previous_ids;
   char                           *commit;
@@ -126,17 +125,17 @@ struct _FlatpakTransactionOperation
   GBytes                         *resolved_old_metadata;
   GKeyFile                       *resolved_old_metakey;
   char                           *resolved_token;
-  gboolean                        requested_token; /* TRUE if we requested a token. value in resolved_token, but may be NULL if token not needed. */
+  gboolean                        requested_token;
   guint64                         download_size;
   guint64                         installed_size;
   char                           *eol;
   char                           *eol_rebase;
   gint32                          token_type;
-  GVariant                       *summary_metadata; /* Additional metadatafield for commit from summary */
+  GVariant                       *summary_metadata;
   int                             run_after_count;
   int                             run_after_prio; /* Higher => run later (when it becomes runnable). Used to run related ops (runtime extensions) before deps (apps using the runtime) */
   GList                          *run_before_ops;
-  gboolean                        run_last;  /* Run this after all the other apps that are not run_last */
+  gboolean                        run_last;
   FlatpakTransactionOperation    *fail_if_op_fails; /* main app/runtime for related extensions, runtime for apps, install/update for uninstalls of eol-rebase apps */
   /* main app/runtime for related extensions, app for runtimes; could be multiple
    * related-to-ops if this op is for a runtime which is needed by multiple apps
@@ -178,9 +177,9 @@ typedef struct _FlatpakTransactionPrivate
   GList                       *ops;
   GPtrArray                   *added_origin_remotes;
 
-  GList                       *flatpakrefs; /* GKeyFiles */
-  GList                       *bundles; /* BundleData */
-  GList                       *images; /* ImageData */
+  GList                       *flatpakrefs;
+  GList                       *bundles;
+  GList                       *images;
 
   guint                        next_request_id;
   guint                        active_request_id;
@@ -629,10 +628,6 @@ flatpak_transaction_add_default_dependency_sources (FlatpakTransaction *self)
     }
 }
 
-/* Check if the ref is in the dir, or in the extra dependency source dir, in case its a
- * user-dir or another system-wide installation. We want to avoid depending
- * on user-installed things when installing to the system dir.
- */
 static gboolean
 ref_is_installed (FlatpakTransaction *self,
                   FlatpakDecomposed *ref)
@@ -2150,7 +2145,6 @@ flatpak_transaction_ensure_remote_state (FlatpakTransaction             *self,
   g_autoptr(FlatpakRemoteState) state = NULL;
   FlatpakRemoteState *cached_state;
 
-  /* We don't cache local-only states, as we might later need the same state with non-local state */
   if (transaction_is_local_only (self, kind))
     return flatpak_dir_get_remote_state_local_only (priv->dir, remote, NULL, error);
 
@@ -2205,8 +2199,6 @@ kind_compatible (FlatpakTransactionOperationType a,
        a == FLATPAK_TRANSACTION_OPERATION_UPDATE))
     return TRUE;
 
-  /* If b is a rebase, the only reason it exists is so that the ref's previous-ids can be
-     updated. Therefore, it can be folded into any other install or update operation. */
   if (b_is_rebase &&
       (a == FLATPAK_TRANSACTION_OPERATION_INSTALL ||
        a == FLATPAK_TRANSACTION_OPERATION_UPDATE ||
@@ -2240,7 +2232,6 @@ flatpak_transaction_add_op (FlatpakTransaction             *self,
           subpaths_str);
 
   op = flatpak_transaction_get_last_op_for_ref (self, ref);
-  /* If previous_ids is given, then this is a rebase operation. */
   if (op != NULL && kind_compatible (kind, op->kind, previous_ids != NULL))
     {
       g_auto(GStrv) old_subpaths = NULL;
@@ -2273,7 +2264,7 @@ run_operation_before (FlatpakTransactionOperation *op,
                       int                          prio)
 {
   if (op == before_this)
-    return; /* Don't cause unnecessary loops */
+    return;
   op->run_before_ops = g_list_prepend (op->run_before_ops, before_this);
   before_this->run_after_count++;
   before_this->run_after_prio = MAX (before_this->run_after_prio, prio);
@@ -2311,7 +2302,7 @@ op_get_related (FlatpakTransaction           *self,
 
   if (transaction_is_local_only (self, op->kind))
     related = flatpak_dir_find_local_related_for_metadata (priv->dir, op->ref,
-                                                           NULL, /* remote could differ from op->remote */
+                                                           NULL,
                                                            op->resolved_metakey,
                                                            NULL, &related_error);
   else
@@ -2374,7 +2365,7 @@ add_related (FlatpakTransaction          *self,
           run_operation_before (op, related_op, 1);
         }
     }
-  else /* install or update */
+  else
     {
       for (i = 0; i < related->len; i++)
         {
@@ -2426,8 +2417,6 @@ cmp_remote_with_prioritized (gconstpointer a,
   prio_a = flatpak_dir_get_remote_prio (self, a_name);
   prio_b = flatpak_dir_get_remote_prio (self, b_name);
 
-  /* Here we are assuming the array is already sorted by cmp_remote() and only
-   * putting a particular remote at the top of its priority level */
   if (prio_b != prio_a)
     return prio_b - prio_a;
   else
@@ -2521,7 +2510,6 @@ find_runtime_remote (FlatpakTransaction             *self,
   if (all_remotes == NULL)
     return NULL;
 
-  /* Put @app_remote before the others at its priority level */
   rsd.dir = priv->dir;
   rsd.prioritized_remote = app_remote;
   qsort_r (all_remotes, g_strv_length (all_remotes), sizeof (char *),
@@ -2530,7 +2518,6 @@ find_runtime_remote (FlatpakTransaction             *self,
   app_pref = flatpak_decomposed_get_pref (app_ref);
   runtime_pref = flatpak_decomposed_get_pref (runtime_ref);
 
-  /* Here we are passing along app_remote so it gets priority */
   if (transaction_is_local_only (self, source_kind))
     found_remotes = search_for_local_dependency (self, all_remotes, runtime_ref, NULL, NULL);
   else
@@ -2544,8 +2531,6 @@ find_runtime_remote (FlatpakTransaction             *self,
       return NULL;
     }
 
-  /* In the no-pull case, if only one local ref is available, assume that is the one because
-     the user chose it interactively when pulling */
   if (priv->no_pull && g_strv_length (found_remotes) == 1)
     res = 0;
   else
@@ -2631,7 +2616,6 @@ add_new_dep_op (FlatpakTransaction           *self,
     }
   else
     {
-      /* Update if in same dir */
       if (dir_ref_is_installed (priv->dir, dep_ref, &dep_remote, NULL))
         {
           g_info ("Updating dependency %s of %s", flatpak_decomposed_get_pref (dep_ref),
@@ -2682,7 +2666,6 @@ add_deps (FlatpakTransaction          *self,
         return FALSE;
     }
 
-  /* Install/Update the runtime before the app */
   if (runtime_op)
     {
       if (runtime_op->kind == FLATPAK_TRANSACTION_OPERATION_UNINSTALL)
@@ -2753,7 +2736,7 @@ flatpak_transaction_add_ref (FlatpakTransaction             *self,
       gboolean changed_config;
       g_autofree char *id = flatpak_decomposed_dup_id (ref);
       origin_remote = flatpak_dir_create_origin_remote (priv->dir,
-                                                        remote, /* uri */
+                                                        remote,
                                                         id,
                                                         "Local repo",
                                                         flatpak_decomposed_get_ref (ref),
@@ -2764,7 +2747,6 @@ flatpak_transaction_add_ref (FlatpakTransaction             *self,
       if (origin_remote == NULL)
         return FALSE;
 
-      /* Reload changed configuration */
       if (changed_config)
         flatpak_installation_drop_caches (priv->installation, NULL, NULL);
 
@@ -2775,7 +2757,6 @@ flatpak_transaction_add_ref (FlatpakTransaction             *self,
 
   pref = flatpak_decomposed_get_pref (ref);
 
-  /* install or update */
   if (kind == FLATPAK_TRANSACTION_OPERATION_UPDATE)
     {
       g_autoptr(GBytes) deploy_data = NULL;
@@ -2828,7 +2809,6 @@ flatpak_transaction_add_ref (FlatpakTransaction             *self,
     }
   else if (kind == FLATPAK_TRANSACTION_OPERATION_UNINSTALL)
     {
-      /* Skip uninstall for no deploy transactions. */
       if (priv->no_deploy)
         {
           g_info ("Skipping uninstallation of %s for no deploy transaction", pref);
@@ -2842,11 +2822,8 @@ flatpak_transaction_add_ref (FlatpakTransaction             *self,
       remote = origin;
     }
 
-  /* This should have been passed in or found out above */
   g_assert (remote != NULL);
 
-  /* We don't need remote state for an uninstall, and we don't want a missing
-   * remote to be fatal */
   if (kind != FLATPAK_TRANSACTION_OPERATION_UNINSTALL)
     {
       g_autofree char *arch = flatpak_decomposed_dup_arch (ref);
@@ -2908,7 +2885,6 @@ flatpak_transaction_add_install (FlatpakTransaction *self,
   if (decomposed == NULL)
     return FALSE;
 
-  /* If we install with no special args pull all subpaths */
   if (subpaths == NULL)
     subpaths = all_paths;
 
@@ -2969,7 +2945,6 @@ flatpak_transaction_add_rebase (FlatpakTransaction *self,
   if (decomposed == NULL)
     return FALSE;
 
-  /* If we install with no special args pull all subpaths */
   if (subpaths == NULL)
     subpaths = all_paths;
 
@@ -3043,14 +3018,12 @@ flatpak_transaction_add_rebase_and_uninstall (FlatpakTransaction  *self,
   if (old_decomposed == NULL)
     return FALSE;
 
-  /* If we install with no special args pull all subpaths */
   if (subpaths == NULL)
     subpaths = all_paths;
 
   if (dir_ref_is_installed (priv->dir, new_decomposed, &installed_origin, NULL))
     remote = installed_origin;
 
-  /* Add the install/update and uninstall ops. */
   if (!flatpak_transaction_add_ref (self, remote, new_decomposed, subpaths,
                                     previous_ids, NULL,
                                     FLATPAK_TRANSACTION_OPERATION_INSTALL_OR_UPDATE,
@@ -3072,10 +3045,6 @@ flatpak_transaction_add_rebase_and_uninstall (FlatpakTransaction  *self,
       g_clear_error (&local_error);
     }
 
-  /* Link the ops together so that the install/update is done first, and if
-   * that fails then the uninstall is skipped. @uninstall_op might be %NULL even
-   * if the flatpak_transaction_add_ref() call succeeded above, as this might be
-   * a no-deploy transaction. */
   if (uninstall_op != NULL)
     {
       uninstall_op->non_fatal = TRUE;
@@ -3202,26 +3171,17 @@ flatpak_transaction_add_sync_preinstalled (FlatpakTransaction *self,
   if (configs == NULL)
     return FALSE;
 
-  /* If the system has not had any apps pre-installed (i.e. the key in the
-   * config is missing) we mark all installed apps we would pre-install as
-   * pre-installed. This makes sure we will uninstall them when the config says
-   * that they no longer should be installed. */
   if (!flatpak_dir_uninitialized_mark_preinstalled (priv->dir, configs, NULL))
     g_message (_("Warning: Could not mark already installed apps as preinstalled"));
 
   preinstalled_refs = flatpak_dir_get_config_patterns (priv->dir, "preinstalled");
 
-  /* Find preinstalls that should get installed */
   for (int i = 0; i < configs->len; i++)
     {
       const FlatpakPreinstallConfig *config = g_ptr_array_index (configs, i);
 
-      /* Store for later */
       g_ptr_array_add (install_refs, flatpak_decomposed_dup_ref (config->ref));
 
-      /* Skip over if it's listed as previously preinstalled - it's now under
-       * user's control and we no longer install it again, even if the user
-       * manually removes it. */
       if (!priv->reinstall &&
           flatpak_g_ptr_array_contains_string (preinstalled_refs,
                                                flatpak_decomposed_get_ref (config->ref)))
@@ -3283,13 +3243,10 @@ flatpak_transaction_add_sync_preinstalled (FlatpakTransaction *self,
         }
     }
 
-  /* Find previously preinstalled refs that are no longer in the preinstall
-   * list and should now get uninstalled */
   for (int i = 0; i < preinstalled_refs->len; i++)
     {
       const char *ref = g_ptr_array_index (preinstalled_refs, i);
 
-      /* No longer in the preinstall.d list, so uninstall */
       if (!flatpak_g_ptr_array_contains_string (install_refs, ref))
         {
           g_autoptr(GError) local_error = NULL;
@@ -3346,7 +3303,6 @@ flatpak_transaction_add_update (FlatpakTransaction *self,
 
   g_return_val_if_fail (ref != NULL, FALSE);
 
-  /* If specify an empty subpath, that means all subpaths */
   if (subpaths != NULL && subpaths[0] != NULL && subpaths[0][0] == 0)
     subpaths = all_paths;
 
@@ -3398,8 +3354,6 @@ flatpak_transaction_update_metadata (FlatpakTransaction *self,
   g_autoptr(GHashTable) ht = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
   gboolean local_only = TRUE;
 
-  /* Collect all dir+remotes used in this transaction */
-
   if (!flatpak_dir_migrate_config (priv->dir, &some_updated, cancellable, error))
     return FALSE;
 
@@ -3411,14 +3365,13 @@ flatpak_transaction_update_metadata (FlatpakTransaction *self,
       local_only = local_only && transaction_is_local_only (self, op->kind);
     }
   remotes = (char **) g_hash_table_get_keys_as_array (ht, NULL);
-  g_hash_table_steal_all (ht); /* Move ownership to remotes */
+  g_hash_table_steal_all (ht);
 
   /* Bail early if the entire transaction is local-only, as in that case we
    * don’t need updated metadata. */
   if (local_only)
     return TRUE;
 
-  /* Update metadata for said remotes */
   for (i = 0; remotes[i] != NULL; i++)
     {
       char *remote = remotes[i];
@@ -3439,13 +3392,11 @@ flatpak_transaction_update_metadata (FlatpakTransaction *self,
 
   if (some_updated)
     {
-      /* Reload changed configuration */
       if (!flatpak_dir_recreate_repo (priv->dir, cancellable, error))
         return FALSE;
 
       flatpak_installation_drop_caches (priv->installation, NULL, NULL);
 
-      /* These are potentially out of date now */
       g_hash_table_remove_all (priv->remote_states);
     }
 
@@ -3464,10 +3415,6 @@ flatpak_transaction_add_auto_install (FlatpakTransaction *self,
   if (remotes == NULL)
     return FALSE;
 
-  /* Auto-add auto-download apps that are not already installed.
-   * Try to avoid doing network i/o until we know its needed, as this
-   * iterates over all configured remotes.
-   */
   for (int i = 0; remotes[i] != NULL; i++)
     {
       char *remote = remotes[i];
@@ -3607,7 +3554,7 @@ mark_op_resolved (FlatpakTransactionOperation *op,
 
   if (op->resolved_commit != commit)
     {
-      g_free (op->resolved_commit); /* This is already set if we retry resolving to get a token, so free first */
+      g_free (op->resolved_commit);
       op->resolved_commit = g_strdup (commit);
     }
 
@@ -3637,7 +3584,6 @@ mark_op_resolved (FlatpakTransactionOperation *op,
         }
       else
         {
-          /* This shouldn't happen, but a NULL old metadata is safe (all permissions are considered new) */
           g_message ("Warning: Failed to parse old metadata for %s\n", flatpak_decomposed_get_ref (op->ref));
         }
     }
@@ -3716,9 +3662,6 @@ resolve_op_from_commit (FlatpakTransaction *self,
   return resolve_op_end (self, op, checksum, sideload_path, image_source, metadata_bytes, error);
 }
 
-/* NOTE: In case of non-available summary this returns FALSE with a
- * NULL error, but for other error cases it will be set.
- */
 static gboolean
 try_resolve_op_from_metadata (FlatpakTransaction *self,
                               FlatpakTransactionOperation *op,
@@ -3735,14 +3678,12 @@ try_resolve_op_from_metadata (FlatpakTransaction *self,
   VarMetadataRef sparse_cache;
   g_autofree char *summary_checksum = NULL;
 
-  /* Ref has to match the actual commit in the summary */
   if ((state->summary == NULL && state->index == NULL) ||
       !flatpak_remote_state_lookup_ref (state, flatpak_decomposed_get_ref (op->ref),
                                         &summary_checksum, NULL, NULL, NULL, NULL, NULL) ||
       strcmp (summary_checksum, checksum) != 0)
     return FALSE;
 
-  /* And, we must have the actual cached data in the summary */
   if (!flatpak_remote_state_lookup_cache (state, flatpak_decomposed_get_ref (op->ref),
                                           &download_size, &installed_size, &metadata, NULL))
       return FALSE;
@@ -3827,8 +3768,6 @@ resolve_ops (FlatpakTransaction *self,
 
       if (op->kind == FLATPAK_TRANSACTION_OPERATION_UNINSTALL)
         {
-          /* We resolve to the deployed metadata, because we need it to uninstall related ops */
-
           metadata_bytes = load_deployed_metadata (self, op->ref, &checksum, NULL);
           if (metadata_bytes == NULL)
             {
@@ -3847,8 +3786,6 @@ resolve_ops (FlatpakTransaction *self,
             return FALSE;
           continue;
         }
-
-      /* op->kind is INSTALL or UPDATE */
 
       if (flatpak_decomposed_is_app (op->ref))
         {
@@ -3872,7 +3809,6 @@ resolve_ops (FlatpakTransaction *self,
           if (!mark_op_resolved (op, NULL, NULL, op->image_source, op->external_metadata, NULL, error))
             return FALSE;
         }
-      /* Should we use local state */
       else if (transaction_is_local_only (self, op->kind))
         {
           g_autoptr(GVariant) commit_data = flatpak_dir_read_latest_commit (priv->dir, op->remote, op->ref,
@@ -3892,7 +3828,6 @@ resolve_ops (FlatpakTransaction *self,
           if (op->commit != NULL)
             {
               checksum = g_strdup (op->commit);
-              /* Check if this is available offline and if so, use that */
               flatpak_remote_state_lookup_sideload_checksum (state, op->commit, &sideload_path, &image_source);
             }
           else
@@ -3909,8 +3844,6 @@ resolve_ops (FlatpakTransaction *self,
                                                &latest_checksum, &latest_timestamp, &latest_sideload_path, &latest_image_source,
                                                cancellable, &local_error))
                 {
-                  /* If we found the latest in a sideload repo, it may be older that what is locally available, check timestamps.
-                   * Note: If the timestamps are equal (timestamp granularity issue), assume we want to update */
                   if ((latest_sideload_path != NULL || latest_image_source != NULL) &&
                       local_commit_data && latest_timestamp != 0 &&
                       ostree_commit_get_timestamp (local_commit_data) > latest_timestamp)
@@ -3920,7 +3853,6 @@ resolve_ops (FlatpakTransaction *self,
                     }
                   else
                     {
-                      /* Otherwise, use whatever we found */
                       checksum = g_steal_pointer (&latest_checksum);
                       sideload_path = g_steal_pointer (&latest_sideload_path);
                       image_source = g_steal_pointer (&latest_image_source);
@@ -3928,7 +3860,6 @@ resolve_ops (FlatpakTransaction *self,
                 }
               else
                 {
-                  /* Ref not available in the remote (maybe offline), resolve to local version if installed */
                   if (local_commit_data == NULL)
                     {
                       g_propagate_error (error, g_steal_pointer (&local_error));
@@ -3943,12 +3874,10 @@ resolve_ops (FlatpakTransaction *self,
                 }
             }
 
-          /* First try to resolve via metadata (if remote is available and its metadata matches the commit version) */
           if (!try_resolve_op_from_metadata (self, op, checksum, sideload_path, image_source, state, &local_error))
             {
               if (local_error)
                 {
-                  /* Actual error, not just missing from summary */
                   g_propagate_error (error, g_steal_pointer (&local_error));
                   return FALSE;
                 }
@@ -3965,7 +3894,7 @@ resolve_ops (FlatpakTransaction *self,
 
               commit_data = flatpak_remote_state_load_ref_commit (state, priv->dir,
                                                                   flatpak_decomposed_get_ref (op->ref),
-                                                                  checksum, /* initially NULL */ op->resolved_token,
+                                                                  checksum, op->resolved_token,
                                                                   NULL, NULL, &local_error);
               if (commit_data == NULL)
                 {
@@ -3976,7 +3905,6 @@ resolve_ops (FlatpakTransaction *self,
                       priv->needs_resolve = TRUE;
                       priv->needs_tokens = TRUE;
 
-                      /* Token type maxint32 means we don't know the type */
                       op->token_type = G_MAXINT32;
                       op->resolved_commit = g_strdup (checksum);
 
@@ -4032,9 +3960,9 @@ request_tokens_response (FlatpakAuthenticatorRequest *object,
   FlatpakTransactionPrivate *priv = flatpak_transaction_get_instance_private (transaction);
 
   if (data->done)
-    return; /* Don't respond twice */
+    return;
 
-  g_assert (priv->active_request_id == 0); /* It should have reported done */
+  g_assert (priv->active_request_id == 0);
 
   data->response = response;
   data->results = g_variant_ref (results);
@@ -4053,7 +3981,7 @@ request_tokens_webflow (FlatpakAuthenticatorRequest *object,
   gboolean retval = FALSE;
 
   if (data->done)
-    return; /* Don't respond twice */
+    return;
 
   g_assert (priv->active_request_id == 0);
   priv->active_request_id = ++priv->next_request_id;
@@ -4066,7 +3994,6 @@ request_tokens_webflow (FlatpakAuthenticatorRequest *object,
 
       priv->active_request_id = 0;
 
-      /* We didn't handle the uri, cancel the auth op. */
       if (!flatpak_authenticator_request_call_close_sync (data->request, NULL, &local_error))
         g_info ("Failed to close auth request: %s", local_error->message);
     }
@@ -4082,7 +4009,7 @@ request_tokens_webflow_done (FlatpakAuthenticatorRequest *object,
   guint id;
 
   if (data->done)
-    return; /* Don't respond twice */
+    return;
 
   g_assert (priv->active_request_id != 0);
   id = priv->active_request_id;
@@ -4103,7 +4030,7 @@ request_tokens_basic_auth (FlatpakAuthenticatorRequest *object,
   gboolean retval = FALSE;
 
   if (data->done)
-    return; /* Don't respond twice */
+    return;
 
   g_assert (priv->active_request_id == 0);
   priv->active_request_id = ++priv->next_request_id;
@@ -4116,7 +4043,6 @@ request_tokens_basic_auth (FlatpakAuthenticatorRequest *object,
 
       priv->active_request_id = 0;
 
-      /* We didn't handle the request, cancel the auth op. */
       if (!flatpak_authenticator_request_call_close_sync (data->request, NULL, &local_error))
         g_info ("Failed to close auth request: %s", local_error->message);
     }
@@ -4335,10 +4261,10 @@ request_tokens_for_remote (FlatpakTransaction *self,
   while (!data.done)
     g_main_context_iteration (context, TRUE);
 
-  g_assert (priv->active_request_id == 0); /* No outstanding requests */
+  g_assert (priv->active_request_id == 0);
   priv->active_request = NULL;
 
-  results = data.results; /* Make sure it's freed as needed */
+  results = data.results;
 
   {
     g_autofree char *results_str = results != NULL ? g_variant_print (results, FALSE) : g_strdup ("NULL");
@@ -4413,13 +4339,13 @@ request_tokens_for_remote (FlatpakTransaction *self,
 
 static gboolean
 request_required_tokens (FlatpakTransaction *self,
-                         const char         *optional_remote, /* else all remotes */
+                         const char         *optional_remote,
                          GCancellable       *cancellable,
                          GError            **error)
 {
   FlatpakTransactionPrivate *priv = flatpak_transaction_get_instance_private (self);
   GList *l;
-  g_autoptr(GHashTable) need_token_ht = g_hash_table_new_full (g_str_hash, g_str_equal, NULL, (GDestroyNotify) g_list_free); /* remote name -> list of op */
+  g_autoptr(GHashTable) need_token_ht = g_hash_table_new_full (g_str_hash, g_str_equal, NULL, (GDestroyNotify) g_list_free);
 
   /* Ensure all ops so far ar normalized so we don't request authentication for no-op updates */
   flatpak_transaction_normalize_ops (self);
@@ -4500,7 +4426,6 @@ sort_ops (FlatpakTransaction *self)
         }
     }
 
-  /* If no other order, start in alphabetical ref-order */
   runnable = g_list_sort (runnable, (GCompareFunc) compare_op_ref);
 
   while (runnable)
@@ -4508,12 +4433,9 @@ sort_ops (FlatpakTransaction *self)
       GList *run = runnable;
       FlatpakTransactionOperation *run_op = run->data;
 
-      /* Put the first runnable on the sorted list */
       runnable = g_list_remove_link (runnable, run);
-      sorted = g_list_concat (run, sorted); /* prepends, so reverse at the end */
+      sorted = g_list_concat (run, sorted);
 
-      /* Then greedily run ops that become runnable, in run_after_prio order, so that
-         related ops are run before dependencies */
       run_op->run_before_ops = g_list_sort (run_op->run_before_ops, (GCompareFunc) compare_op_prio);
       for (l = run_op->run_before_ops; l != NULL; l = l->next)
         {
@@ -4710,7 +4632,6 @@ handle_suggested_remote_name (FlatpakTransaction *self,
   if (remote_is_already_configured (self, url))
     return TRUE;
 
-  /* The name is already used, ignore */
   if (ostree_repo_remote_get_url (flatpak_dir_get_repo (priv->dir), suggested_name, NULL, NULL))
     return TRUE;
 
@@ -4813,12 +4734,10 @@ handle_runtime_repo_deps (FlatpakTransaction *self,
 
   uri = g_uri_parse (dep_url, FLATPAK_HTTP_URI_FLAGS | G_URI_FLAGS_PARSE_RELAXED, NULL);
   basename = g_path_get_basename (g_uri_get_path (uri));
-  /* Strip suffix */
   t = strchr (basename, '.');
   if (t != NULL)
     *t = 0;
 
-  /* Find a free remote name */
   remotes = flatpak_dir_list_remotes (priv->dir, NULL, NULL);
   i = 0;
   do
@@ -4840,7 +4759,6 @@ handle_runtime_repo_deps (FlatpakTransaction *self,
       return FALSE;
     }
 
-  /* See if it already exists */
   group = g_strdup_printf ("remote \"%s\"", new_remote);
   runtime_url = g_key_file_get_string (config, group, "url", NULL);
   g_assert (runtime_url != NULL);
@@ -4929,7 +4847,6 @@ flatpak_transaction_resolve_flatpakrefs (FlatpakTransaction *self,
                                                    &remote, NULL, &ref, error))
         return FALSE;
 
-      /* Need to pick up the new config, in case it was applied in the system helper. */
       if (!flatpak_dir_recreate_repo (priv->dir, NULL, error))
         return FALSE;
 
@@ -5083,9 +5000,9 @@ flatpak_transaction_resolve_images (FlatpakTransaction *self,
           gboolean created_remote;
           g_autofree char *id = flatpak_decomposed_dup_id (ref);
 
-          remote = flatpak_dir_create_origin_remote (priv->dir, NULL /* url */, id,
-                                                     NULL /* title */, ref_label,
-                                                     NULL /* gpg_data */, NULL /* collection_id */,
+          remote = flatpak_dir_create_origin_remote (priv->dir, NULL , id,
+                                                     NULL , ref_label,
+                                                     NULL , NULL ,
                                                      &created_remote,
                                                      cancellable, error);
           if (!remote)
@@ -5157,7 +5074,7 @@ _run_op_kind (FlatpakTransaction           *self,
 
       emit_new_op (self, op, progress);
 
-      g_assert (op->resolved_commit != NULL || op->resolved_image_source != NULL); /* We resolved this before */
+      g_assert (op->resolved_commit != NULL || op->resolved_image_source != NULL);
 
       if (op->resolved_metakey && !flatpak_check_required_version (flatpak_decomposed_get_ref (op->ref),
                                                                    op->resolved_metakey, &local_error))
@@ -5184,8 +5101,6 @@ _run_op_kind (FlatpakTransaction           *self,
 
       flatpak_transaction_progress_done (progress);
 
-      /* Handle noop-installs (maybe we raced, or this was installed in install-authenticator)
-       * We do initial checks and fail with already installed in add_ref() for other cases. */
       if (!res && g_error_matches (local_error, FLATPAK_ERROR, FLATPAK_ERROR_ALREADY_INSTALLED))
         {
           res = TRUE;
@@ -5202,8 +5117,6 @@ _run_op_kind (FlatpakTransaction           *self,
         {
           emit_op_done (self, op, result_details);
 
-          /* Normally we don't need to prune after install, because it makes no old objects
-             stale. However if we reinstall, that is not true. */
           if (!priv->no_pull && priv->reinstall)
             *out_needs_prune = TRUE;
 
@@ -5216,7 +5129,7 @@ _run_op_kind (FlatpakTransaction           *self,
     }
   else if (op->kind == FLATPAK_TRANSACTION_OPERATION_UPDATE)
     {
-      g_assert (op->resolved_commit != NULL); /* We resolved this before */
+      g_assert (op->resolved_commit != NULL);
 
       if (flatpak_dir_needs_update_for_commit_and_subpaths (priv->dir, op->remote, op->ref,
                                                             op->resolved_commit, (const char **) op->subpaths))
@@ -5241,7 +5154,7 @@ _run_op_kind (FlatpakTransaction           *self,
                                       priv->no_pull,
                                       priv->no_deploy,
                                       priv->disable_static_deltas,
-                                      op->commit != NULL, /* Allow downgrade if we specify commit */
+                                      op->commit != NULL,
                                       priv->max_op >= APP_UPDATE,
                                       priv->max_op == APP_INSTALL || priv->max_op == RUNTIME_INSTALL,
                                       remote_state,
@@ -5257,7 +5170,6 @@ _run_op_kind (FlatpakTransaction           *self,
                                       cancellable, &local_error);
           flatpak_transaction_progress_done (progress);
 
-          /* Handle noop-updates */
           if (!res && g_error_matches (local_error, FLATPAK_ERROR, FLATPAK_ERROR_ALREADY_INSTALLED))
             {
               res = TRUE;
@@ -5340,7 +5252,6 @@ _run_op_kind (FlatpakTransaction           *self,
   return res;
 }
 
-/* Ensure the operation kind is normalized and not no-op */
 static void
 flatpak_transaction_normalize_ops (FlatpakTransaction *self)
 {
@@ -5358,8 +5269,6 @@ flatpak_transaction_normalize_ops (FlatpakTransaction *self)
 
           if (dir_ref_is_installed (priv->dir, op->ref, NULL, &deploy_data))
             {
-              /* The remote should have already been set to the installed ref
-               * origin so that the resolved commit definitely exists there */
               g_assert (g_strcmp0 (op->remote, flatpak_deploy_data_get_origin (deploy_data)) == 0);
 
               op->kind = FLATPAK_TRANSACTION_OPERATION_UPDATE;
@@ -5372,7 +5281,6 @@ flatpak_transaction_normalize_ops (FlatpakTransaction *self)
           !flatpak_dir_needs_update_for_commit_and_subpaths (priv->dir, op->remote, op->ref,
                                                              op->resolved_commit, (const char **) op->subpaths))
         {
-          /* If this is a rebase, then at minimum a redeploy needs to happen */
           if (op->previous_ids)
             op->update_only_deploy = TRUE;
           else
@@ -5402,10 +5310,10 @@ add_uninstall_unused_ops (FlatpakTransaction  *self,
   if (!priv->include_unused_uninstall_ops)
     {
       old_unused_refs = flatpak_dir_list_unused_refs (priv->dir,
-                                                      NULL, /* arch */
-                                                      NULL, /* metadata_injection */
-                                                      NULL, /* eol_injection */
-                                                      NULL, /* exclude_refs */
+                                                      NULL,
+                                                      NULL,
+                                                      NULL,
+                                                      NULL,
                                                       FLATPAK_DIR_FILTER_EOL | FLATPAK_DIR_FILTER_AUTOPRUNE,
                                                       cancellable, error);
       if (old_unused_refs == NULL)
@@ -5421,8 +5329,6 @@ add_uninstall_unused_ops (FlatpakTransaction  *self,
 
   eol_injection = g_hash_table_new_full (g_str_hash, g_str_equal, NULL, NULL);
 
-  /* This is the set of runtimes and apps scheduled for uninstallation and
-   * which are therefore excluded when calculating used refs. */
   to_be_excluded = g_ptr_array_new ();
 
   for (l = priv->ops; l != NULL; l = next)
@@ -5457,9 +5363,8 @@ add_uninstall_unused_ops (FlatpakTransaction  *self,
       to_be_excluded_strv = (const char * const *) to_be_excluded->pdata;
     }
 
-  /* These are the refs that will be unused & eol after the transaction */
   unused_refs = flatpak_dir_list_unused_refs (priv->dir,
-                                              NULL, /* arch */
+                                              NULL,
                                               metadata_injection,
                                               eol_injection,
                                               to_be_excluded_strv,
@@ -5468,7 +5373,6 @@ add_uninstall_unused_ops (FlatpakTransaction  *self,
   if (unused_refs == NULL)
     return FALSE;
 
-  /* Schedule each unused runtime to be uninstalled */
   for (i = 0; unused_refs[i] != NULL; i++)
     {
       FlatpakTransactionOperation *uninstall_op;
@@ -5479,7 +5383,6 @@ add_uninstall_unused_ops (FlatpakTransaction  *self,
       if (unused_ref == NULL)
         continue;
 
-      /* Don't uninstall refs that were already unused before the transaction (unless include_unused_uninstall_ops is set) */
       if (old_unused_refs &&
           g_strv_contains ((const char * const*)old_unused_refs, flatpak_decomposed_get_ref (unused_ref)))
         continue;
@@ -5532,7 +5435,6 @@ flatpak_transaction_real_run (FlatpakTransaction *self,
       struct stat st_buf;
       g_autofree char *dir_path = NULL;
 
-      /* Check that it's not root's own user installation */
       dir_path = g_file_get_path (flatpak_dir_get_path (priv->dir));
       if (stat (dir_path, &st_buf) == 0 && st_buf.st_uid != 0)
         return flatpak_fail_error (error, FLATPAK_ERROR_WRONG_USER,
@@ -5571,14 +5473,12 @@ flatpak_transaction_real_run (FlatpakTransaction *self,
       return FALSE;
     }
 
-  /* Resolve initial ops */
   if (!resolve_all_ops (self, cancellable, error))
     {
       g_assert (error == NULL || *error != NULL);
       return FALSE;
     }
 
-  /* Add all app -> runtime dependencies */
   for (l = priv->ops; l != NULL; l = l->next)
     {
       FlatpakTransactionOperation *op = l->data;
@@ -5590,14 +5490,12 @@ flatpak_transaction_real_run (FlatpakTransaction *self,
         }
     }
 
-  /* Resolve new ops */
   if (!resolve_all_ops (self, cancellable, error))
     {
       g_assert (error == NULL || *error != NULL);
       return FALSE;
     }
 
-  /* Add all related extensions */
   for (l = priv->ops; l != NULL; l = l->next)
     {
       FlatpakTransactionOperation *op = l->data;
@@ -5609,20 +5507,14 @@ flatpak_transaction_real_run (FlatpakTransaction *self,
         }
     }
 
-  /* Resolve new ops */
   if (!resolve_all_ops (self, cancellable, error))
     {
       g_assert (error == NULL || *error != NULL);
       return FALSE;
     }
 
-  /* Ensure the operation kind is normalized and not no-op */
   flatpak_transaction_normalize_ops (self);
 
-  /* Add uninstall ops for things that are made unused by this transaction (and
-   * which match a heuristic). We don't need to do another round of
-   * resolve_all_ops() since uninstalls don't require that.
-   */
   if (!add_uninstall_unused_ops (self, cancellable, error))
     {
       g_assert (error == NULL || *error != NULL);
@@ -5665,9 +5557,6 @@ flatpak_transaction_real_run (FlatpakTransaction *self,
       pref = flatpak_decomposed_get_pref (op->ref);
 
       if (op->fail_if_op_fails && (op->fail_if_op_fails->failed) &&
-          /* Allow installing an app if the runtime failed to update (i.e. is installed) because
-           * the app should still run, and otherwise you could never install the app until the runtime
-           * remote is fixed. */
           !(op->fail_if_op_fails->kind == FLATPAK_TRANSACTION_OPERATION_UPDATE &&
             flatpak_decomposed_is_app (op->ref)))
         {
@@ -5681,7 +5570,6 @@ flatpak_transaction_real_run (FlatpakTransaction *self,
           res = FALSE;
         }
 
-      /* Here we execute the operation in a helper function */
       if (res && !_run_op_kind (self, op, state,
                                 &needs_prune, &needs_triggers, &needs_cache_drop,
                                 cancellable, &local_error))
@@ -5690,7 +5578,6 @@ flatpak_transaction_real_run (FlatpakTransaction *self,
       if (res)
         {
           g_autoptr(GBytes) deploy_data = NULL;
-          /* deploy v4 guarantees eol/eolr info */
           deploy_data = flatpak_dir_get_deploy_data (priv->dir, op->ref, 4, NULL, NULL);
 
           if (deploy_data)
@@ -5743,7 +5630,6 @@ flatpak_transaction_real_run (FlatpakTransaction *self,
   for (i = 0; i < priv->added_origin_remotes->len; i++)
     flatpak_dir_prune_origin_remote (priv->dir, g_ptr_array_index (priv->added_origin_remotes, i));
 
-  /* Reload config in case it changed via system helper */
   if (needs_cache_drop || priv->added_origin_remotes->len > 0)
     flatpak_installation_drop_caches (priv->installation, NULL, NULL);
 

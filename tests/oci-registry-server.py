@@ -229,7 +229,6 @@ class RequestHandler(http_server.BaseHTTPRequestHandler):
                 "Labels": config.get("config", {}).get("Labels", {}),
             }
 
-            # Delete old versions
             for i in images:
                 if tag in i["Tags"]:
                     images.remove(i)
@@ -320,7 +319,6 @@ def run(args):
 
         if args.mtls_cacert:
             context.load_verify_locations(cafile=args.mtls_cacert)
-            # In a real application, we'd need to check the CN against authorized users
             context.verify_mode = ssl.CERT_REQUIRED
 
         httpd.socket = context.wrap_socket(httpd.socket, server_side=True)

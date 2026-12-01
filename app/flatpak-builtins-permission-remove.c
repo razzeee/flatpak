@@ -182,7 +182,7 @@ flatpak_complete_permission_remove (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* TABLE */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
 

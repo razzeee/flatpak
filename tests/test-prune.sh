@@ -23,7 +23,6 @@ set -euo pipefail
 . "$(dirname "$0")/libtest.sh"
 
 create_commit() {
-    # Wrap this to avoid set -x showing the commands
     { { local BASH_XTRACEFD=3; } 2> /dev/null
         local REPO=${1}
         local APP=${2}
@@ -64,7 +63,6 @@ create_commit() {
 }
 
 count_objects() {
-    # Wrap this to avoid set -x showing the ls commands
     { { local BASH_XTRACEFD=3; } 2> /dev/null
         NUM_FILE=$(ls -d $1/objects/*/*.filez | wc -l)
         NUM_DIRTREE=$(ls -d $1/objects/*/*.dirtree | wc -l)
@@ -82,10 +80,9 @@ count_objects() {
 
 ostree --repo=orig-repo --mode=archive init >&2
 
-create_commit orig-repo app1 3 #   8f 7d 3c 2m == 20
-create_commit orig-repo app2 4 #+ 10f 9d 4c 0m == 23
-create_commit orig-repo app3 3 #+  8f 7d 3c 0m == 18
-#####################   26 23 10  2     61
+create_commit orig-repo app1 3
+create_commit orig-repo app2 4
+create_commit orig-repo app3 3
 
 count_objects orig-repo
 assert_streq $NUM_FILE 26
@@ -95,11 +92,8 @@ assert_streq $NUM_DIRMETA 2
 assert_streq $NUM_OBJECT 61
 assert_streq $NUM_COMMITMETA2 0
 
-#################### Try a no-op prune, should do nothing but create commitmeta2 objects
+cp -a orig-repo repo
 
-cp -a orig-repo repo # Work on a copy
-
-# Prune with full depth should change nothing
 $FLATPAK build-update-repo --no-update-summary --no-update-appstream --prune --prune-depth=-1 repo > prune.log
 cat prune.log >&2
 
@@ -113,11 +107,8 @@ assert_streq $NUM_DIRMETA 2
 assert_streq $NUM_COMMITMETA2 $NUM_COMMIT
 assert_streq $NUM_OBJECT 71
 
-cp -a repo incremental-repo # Make a copy of the orig repo with the commitmeta2 objects
+cp -a repo incremental-repo
 
-# Try again with the commitmeta existing
-
-# Prune with full depth should change nothing
 $FLATPAK build-update-repo --no-update-summary --no-update-appstream --prune --prune-depth=-1 repo > prune.log
 cat prune.log >&2
 
@@ -133,12 +124,8 @@ assert_streq $NUM_OBJECT 71
 
 ok "no-op prune"
 
-############# Try various depth prunes, with and without .commitmeta2
-
 rm -rf repo
-cp -a orig-repo repo # Work on a copy
-
-# depth = 2 will only remove one commit from app2
+cp -a orig-repo repo
 
 $FLATPAK build-update-repo --no-update-summary --no-update-appstream --prune --prune-depth=2 repo > prune.log
 cat prune.log >&2
@@ -155,9 +142,7 @@ assert_streq $NUM_COMMITMETA2 $NUM_COMMIT
 assert_streq $NUM_OBJECT 65
 
 rm -rf repo
-cp -a incremental-repo repo # Work on a copy w/ commitmeta2s
-
-# depth = 2 will only remove one commit from app2
+cp -a incremental-repo repo
 
 $FLATPAK build-update-repo --no-update-summary --no-update-appstream --prune --prune-depth=2 repo > prune.log
 cat prune.log >&2
@@ -173,10 +158,8 @@ assert_streq $NUM_DIRMETA 2
 assert_streq $NUM_COMMITMETA2 $NUM_COMMIT
 assert_streq $NUM_OBJECT 65
 
-# depth = 1 will only remove 4 commits
-
 rm -rf repo
-cp -a orig-repo repo # Work on a copy
+cp -a orig-repo repo
 
 $FLATPAK build-update-repo --no-update-summary --no-update-appstream --prune --prune-depth=1 repo > prune.log
 cat prune.log >&2
@@ -193,7 +176,7 @@ assert_streq $NUM_COMMITMETA2 $NUM_COMMIT
 assert_streq $NUM_OBJECT 47
 
 rm -rf repo
-cp -a incremental-repo repo # Work on a copy w/ commitmeta2s
+cp -a incremental-repo repo
 
 $FLATPAK build-update-repo --no-update-summary --no-update-appstream --prune --prune-depth=1 repo > prune.log
 cat prune.log >&2
@@ -211,12 +194,10 @@ assert_streq $NUM_OBJECT 47
 
 ok "depth prune"
 
-############# Try non-reachable prunes, with and without .commitmeta2
-
 rm -rf repo
-cp -a orig-repo repo # Work on a copy
+cp -a orig-repo repo
 
-rm repo/refs/heads/app3 # Removes 3 commits
+rm repo/refs/heads/app3
 
 $FLATPAK build-update-repo --no-update-summary --no-update-appstream --prune --prune-depth=-1 repo > prune.log
 cat prune.log >&2
@@ -232,9 +213,9 @@ assert_streq $NUM_COMMITMETA2 $NUM_COMMIT
 assert_streq $NUM_OBJECT 50
 
 rm -rf repo
-cp -a incremental-repo repo # Work on a copy w/ commitmeta2s
+cp -a incremental-repo repo
 
-rm repo/refs/heads/app3 # Removes 3 commits
+rm repo/refs/heads/app3
 
 $FLATPAK build-update-repo --no-update-summary --no-update-appstream --prune --prune-depth=-1 repo > prune.log
 cat prune.log >&2
@@ -251,12 +232,10 @@ assert_streq $NUM_OBJECT 50
 
 ok "unreachable prune"
 
-# Combine depth and unreachable
-
 rm -rf repo
-cp -a orig-repo repo # Work on a copy
+cp -a orig-repo repo
 
-rm repo/refs/heads/app3 # Removes 3 commits
+rm repo/refs/heads/app3
 
 $FLATPAK build-update-repo --no-update-summary --no-update-appstream --prune --prune-depth=2 repo > prune.log
 cat prune.log >&2
@@ -272,9 +251,9 @@ assert_streq $NUM_COMMITMETA2 $NUM_COMMIT
 assert_streq $NUM_OBJECT 44
 
 rm -rf repo
-cp -a incremental-repo repo # Work on a copy w/ commitmeta2s
+cp -a incremental-repo repo
 
-rm repo/refs/heads/app3 # Removes 3 commits
+rm repo/refs/heads/app3
 
 $FLATPAK build-update-repo --no-update-summary --no-update-appstream --prune --prune-depth=2 repo > prune.log
 cat prune.log >&2
@@ -291,9 +270,8 @@ assert_streq $NUM_OBJECT 44
 
 ok "unreachable and depth prune"
 
-# Compare last result with ostree prune:
 cp -a orig-repo ostree-repo
-rm ostree-repo/refs/heads/app3 # Removes 3 commits
+rm ostree-repo/refs/heads/app3
 ostree prune --refs-only --depth=2 --repo=ostree-repo >&2
 rm -rf repo/objects/*/*.commitmeta2
 diff -r repo ostree-repo >&2

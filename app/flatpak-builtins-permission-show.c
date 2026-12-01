@@ -191,7 +191,7 @@ flatpak_complete_permission_show (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* APP_ID */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
 

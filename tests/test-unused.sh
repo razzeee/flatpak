@@ -30,7 +30,6 @@ skip_revokefs_without_fuse
 
 setup_empty_repo &> /dev/null
 
-# Manually add the user remote too
 $FLATPAK remote-add --user --gpg-import=${FL_GPG_HOMEDIR}/pubring.gpg test-repo "http://127.0.0.1:${port}/test" >&2
 
 
@@ -287,7 +286,6 @@ make_it_happen() {
     $FLATPAK list --system -a --columns=ref | sort > installed.txt
     $FLATPAK list --user -a --columns=ref | sort > user-installed.txt
 
-    # No USER_ should be in system dir
     assert_not_file_has_content installed.txt USER_
 
     set -x
@@ -298,15 +296,8 @@ verify_unused() {
     comm -12 used.txt unused.txt > used-and-unused.txt
     assert_file_empty used-and-unused.txt
 
-    #echo ======= UNUSED ==============
-    #cat unused.txt
-    #echo ======= USED ==============
-    #cat used.txt
-    #echo =============================
-
     assert_not_file_has_content unused.txt "\.USED"
     assert_not_file_has_content used.txt "\.UNUSED"
-    # Also, no app or app extensions are unused
     assert_not_file_has_content unused.txt "\.APP"
 }
 
@@ -315,37 +306,27 @@ verify_autopruned() {
     assert_not_file_has_content autopruned.txt "PINNED_.\.NONACTIVEGL"
 }
 
-# This is used for the autoprune check
 export FLATPAK_GL_DRIVERS=ACTIVEGL
 
-# Runtime for app A, and it has its own sdk
 make_runtime_full USED_A USED_A_SDK
 make_runtime_full USED_A_SDK
-# Sdk for app A, and it has its own sdk
 make_runtime USED_A_SDK2 USED_A_SDK3
 make_runtime USED_A_SDK3
-# App A
 make_app_full APP_A USED_A USED_A_SDK2
 
-# Plain unused runtime
 make_runtime_full UNUSED_B
 
-# unused runtime with sdk
 make_runtime_full UNUSED_C UNUSED_B_SDK
 make_runtime_full UNUSED_C_SDK
 
-# Unused extension and dependency
 make_extension UNUSED_D
 
-# Pinned runtime
 make_runtime_full USED_E
 pin_runtime USED_E
 
-# Pinned extension
 make_extension USED_F
 pin_extension USED_F
 
-# app with runtime with autopruned extension
 make_app APP_G USED_G
 make_runtime USED_G
 make_extension USED_G.ACTIVEGL
@@ -356,14 +337,12 @@ make_extension PINNED_G.NONACTIVEGL
 runtime_add_autoprune_extension USED_G PINNED_G.NONACTIVEGL
 pin_extension PINNED_G.NONACTIVEGL
 
-# unused runtime with autopruned extension
 make_runtime UNUSED_H
 make_extension UNUSED_H.ACTIVEGL
 runtime_add_autoprune_extension UNUSED_H UNUSED_H.ACTIVEGL
 make_extension UNUSED_H.NONACTIVEGL
 runtime_add_autoprune_extension UNUSED_H UNUSED_H.NONACTIVEGL
 
-# pinned runtime with autopruned extension
 make_runtime USED_I
 pin_runtime USED_I
 make_extension USED_I.ACTIVEGL
@@ -371,12 +350,10 @@ runtime_add_autoprune_extension USED_I USED_I.ACTIVEGL
 make_extension UNUSED_I.NONACTIVEGL
 runtime_add_autoprune_extension USED_I UNUSED_I.NONACTIVEGL
 
-# System runtime used by user app
 make_runtime USED_J
 make_app USER_APP_J USED_J
 install_app_in USER_APP_J user
 
-# System runtime shadowed by user app and runtime, but with and extension that isn't shadowed and one that is
 make_extension USED_EXT_K
 make_extension UNUSED_EXT2_K
 install_extension_in UNUSED_EXT2_K both
@@ -389,7 +366,6 @@ install_app_in USER_APP_K user
 
 make_it_happen
 
-# Verify that the right thing got user-installed
 assert_file_has_content user-installed.txt USER_APP_J
 assert_file_has_content user-installed.txt USER_APP_K
 assert_file_has_content user-installed.txt UNUSED_K
@@ -412,14 +388,11 @@ mv unused.txt old-unused.txt
 
 ${test_builddir}/list-unused --exclude "app/org.app.APP_A/$ARCH/stable" | sed s@^app/@@g | sed s@^runtime/@@g | sort > unused.txt
 
-# We don't report the excluded ref itself as unused. It's as if it wasn't even installed
 assert_not_file_has_content unused.txt "org.app.APP_A/"
 
-# Excluding a ref should not use more refs
 comm -23 old-unused.txt unused.txt > newly-used.txt
 assert_file_empty newly-used.txt
 
-# We should add all dependencies from the app, but no more
 assert_file_has_content unused.txt "org.extension.APP_A.Debug/"
 assert_file_has_content unused.txt "org.extension.APP_A.Locale/"
 assert_file_has_content unused.txt "org.runtime.USED_A/"

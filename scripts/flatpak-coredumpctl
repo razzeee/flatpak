@@ -25,8 +25,6 @@ from enum import Enum
 from signal import Signals
 from typing import IO
 
-### 'debug' subcommand ###
-
 class DebugDumpArgs:
     @dataclass
     class AppId:
@@ -63,7 +61,6 @@ def debug_dump(args: DebugDumpArgs) -> int:
             flatpak_subcommand = "build"
             target_args = [build_dir, "gdb"]
 
-    # We need access to the host from the sandbox to run.
     flatpak_command = [
         "flatpak",
         flatpak_subcommand,
@@ -102,8 +99,6 @@ def debug_dump(args: DebugDumpArgs) -> int:
 
         print(f"Running: `{shlex.join(flatpak_command)}`")
         return subprocess.run(flatpak_command).returncode
-
-### 'list' subcommand ###
 
 @contextmanager
 def pager_stream(use_pager: bool) -> Iterator[IO[str]]:

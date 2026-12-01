@@ -82,7 +82,6 @@ struct _FlatpakJsonProp
 /* MANDATORY_STRUCT_PROP is one that must be present when demarshalling */
 #define FLATPAK_JSON_MANDATORY_STRUCT_PROP(_struct, _field, _name, _props) \
   { _name, G_STRUCT_OFFSET (_struct, _field), FLATPAK_JSON_PROP_TYPE_STRUCT, (gpointer) _props, 0, FLATPAK_JSON_PROP_FLAGS_MANDATORY}
-/* OPT_STRUCT_PROP is one that is not emitted into the result when marshalling if it would be empty */
 #define FLATPAK_JSON_OPT_STRUCT_PROP(_struct, _field, _name, _props) \
   { _name, G_STRUCT_OFFSET (_struct, _field), FLATPAK_JSON_PROP_TYPE_STRUCT, (gpointer) _props, 0, FLATPAK_JSON_PROP_FLAGS_OPTIONAL}
 #define FLATPAK_JSON_STRICT_STRUCT_PROP(_struct, _field, _name, _props) \
@@ -122,4 +121,4 @@ GBytes     *flatpak_json_to_bytes (FlatpakJson *self);
 
 G_END_DECLS
 
-#endif /* __FLATPAK_JSON_H__ */
+#endif

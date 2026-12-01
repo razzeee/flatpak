@@ -130,7 +130,7 @@ flatpak_complete_make_current_app (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* NAME */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
       flatpak_complete_options (completion, user_entries);
@@ -144,7 +144,7 @@ flatpak_complete_make_current_app (FlatpakCompletion *completion)
       flatpak_complete_ref_id (completion, refs);
       break;
 
-    case 2: /* Branch */
+    case 2:
       refs = flatpak_dir_find_installed_refs (dir, completion->argv[1], NULL, opt_arch,
                                               FLATPAK_KINDS_APP,
                                               FIND_MATCHING_REFS_FLAGS_NONE,

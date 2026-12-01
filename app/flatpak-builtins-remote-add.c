@@ -193,7 +193,7 @@ get_config_from_opts (GKeyFile *config,
 
   if (opt_gpg_import != NULL)
     {
-      g_clear_pointer (gpg_data, g_bytes_unref); /* Free if set from flatpakrepo file */
+      g_clear_pointer (gpg_data, g_bytes_unref);
       *gpg_data = flatpak_load_gpg_keys (opt_gpg_import, NULL, error);
       if (*gpg_data == NULL)
         return FALSE;
@@ -352,7 +352,6 @@ flatpak_builtin_remote_add (int argc, char **argv,
         remote_url = g_strdup (location);
       opt_url = remote_url;
 
-      /* Default to gpg verify, except for OCI registries */
       is_oci = opt_url && g_str_has_prefix (opt_url, "oci+");
       if (!opt_no_gpg_verify && !is_oci)
         opt_do_gpg_verify = TRUE;
@@ -369,11 +368,6 @@ flatpak_builtin_remote_add (int argc, char **argv,
     {
       if (opt_if_not_exists)
         {
-          /* Do nothing */
-
-          /* Except, for historical reasons this applies/clears the filter of pre-existing
-             remotes, so that a default-shipped filtering remote can be replaced, clearing the
-             filter, by following  standard docs. */
           g_autofree char *group = g_strdup_printf ("remote \"%s\"", remote_name);
           g_autofree char *new_filter = g_key_file_get_string (config, group, "xa.filter", NULL);
 
@@ -407,7 +401,6 @@ flatpak_builtin_remote_add (int argc, char **argv,
   if (!flatpak_dir_modify_remote (dir, remote_name, config, gpg_data, cancellable, error))
     return FALSE;
 
-  /* Reload previously changed configuration */
   if (!flatpak_dir_recreate_repo (dir, cancellable, error))
     return FALSE;
 

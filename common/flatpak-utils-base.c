@@ -49,12 +49,10 @@ flatpak_get_timezone (void)
   symlink = flatpak_resolve_link ("/etc/localtime", NULL);
   if (symlink != NULL)
     {
-      /* Resolve relative path */
       g_autofree gchar *canonical = flatpak_canonicalize_filename (symlink);
       char *canonical_suffix;
       const gchar *tzdir = flatpak_get_tzdir ();
 
-      /* Strip the prefix and slashes if possible. */
       if (g_str_has_prefix (canonical, tzdir))
         {
           canonical_suffix = canonical + strlen (tzdir);
@@ -72,7 +70,6 @@ flatpak_get_timezone (void)
       return etc_timezone;
     }
 
-  /* Final fall-back is UTC */
   return g_strdup ("UTC");
 }
 

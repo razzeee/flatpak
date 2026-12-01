@@ -414,24 +414,16 @@ flatpak_run_add_environment_args (FlatpakBwrap           *bwrap,
       flatpak_bwrap_add_args (bwrap,
                               "--dev-bind", "/dev", "/dev",
                               NULL);
-      /* Don't expose the host /dev/shm, just the device nodes, unless explicitly allowed */
       if (g_file_test ("/dev/shm", G_FILE_TEST_IS_DIR))
         {
           if (devices & FLATPAK_CONTEXT_DEVICE_SHM)
             {
-              /* Don't do anything special: include shm in the
-               * shared /dev. The host and all sandboxes and subsandboxes
-               * all share /dev/shm */
             }
           else if ((features & FLATPAK_CONTEXT_FEATURE_PER_APP_DEV_SHM)
                    && per_app_dir_lock_fd >= 0)
             {
               g_autofree char *shared_dev_shm = NULL;
 
-              /* The host and the original sandbox have separate /dev/shm,
-               * but we want other instances to be able to share /dev/shm with
-               * the first sandbox (except for subsandboxes run with
-               * flatpak-spawn --sandbox, which will have their own). */
               if (!flatpak_instance_ensure_per_app_dev_shm (app_id,
                                                             per_app_dir_lock_fd,
                                                             &shared_dev_shm,
@@ -444,8 +436,6 @@ flatpak_run_add_environment_args (FlatpakBwrap           *bwrap,
             }
           else
             {
-              /* The host, the original sandbox and each subsandbox
-               * each have a separate /dev/shm. */
               flatpak_bwrap_add_args (bwrap,
                                       "--tmpfs", "/dev/shm",
                                       NULL);
@@ -471,9 +461,6 @@ flatpak_run_add_environment_args (FlatpakBwrap           *bwrap,
                 {
                   g_autofree char *shared_dev_shm = NULL;
 
-                  /* The host and the original sandbox have separate /dev/shm,
-                   * but we want other instances to be able to share /dev/shm,
-                   * except for flatpak-spawn --subsandbox. */
                   if (!flatpak_instance_ensure_per_app_dev_shm (app_id,
                                                                 per_app_dir_lock_fd,
                                                                 &shared_dev_shm,
@@ -518,11 +505,9 @@ flatpak_run_add_environment_args (FlatpakBwrap           *bwrap,
           static const char * const dri_devices[] = {
             "/dev/dri",
             "/dev/udmabuf",
-            /* mali */
             "/dev/mali",
             "/dev/mali0",
             "/dev/umplock",
-            /* nvidia */
             "/dev/nvidiactl",
             "/dev/nvidia-modeset",
             /* nvidia OpenCL/CUDA */
@@ -540,7 +525,7 @@ flatpak_run_add_environment_args (FlatpakBwrap           *bwrap,
 
           /* Each Nvidia card gets its own device.
              This is a fairly arbitrary limit but ASUS sells mining boards supporting 20 in theory. */
-          char nvidia_dev[14]; /* /dev/nvidia plus up to 2 digits */
+          char nvidia_dev[14];
           for (i = 0; i < 20; i++)
             {
               g_snprintf (nvidia_dev, sizeof (nvidia_dev), "/dev/nvidia%d", i);
@@ -597,21 +582,11 @@ flatpak_run_add_environment_args (FlatpakBwrap           *bwrap,
 
   if (flatpak_exports_path_is_visible (exports, "/tmp"))
     {
-      /* The original sandbox and any subsandboxes are both already
-       * going to share /tmp with the host, so by transitivity they will
-       * also share it with each other, and with all other instances. */
     }
   else if (per_app_dir_lock_fd >= 0 && !sandboxed)
     {
       g_autofree char *shared_tmp = NULL;
 
-      /* The host and the original sandbox have separate /tmp,
-       * but we want other instances to be able to share /tmp with the
-       * first sandbox, unless they were created by
-       * flatpak-spawn --sandbox.
-       *
-       * In apply_extra and `flatpak build`, per_app_dir_lock_fd is
-       * negative and we skip this. */
       if (!flatpak_instance_ensure_per_app_tmp (app_id,
                                                 per_app_dir_lock_fd,
                                                 &shared_tmp,
@@ -672,7 +647,6 @@ static const ExportData default_exports[] = {
   {"XDG_CONFIG_DIRS", "/app/etc/xdg:/etc/xdg"},
   {"XDG_DATA_DIRS", "/app/share:/usr/share"},
   {"SHELL", "/bin/sh"},
-  /* Unset temporary file paths as they may not exist in the sandbox */
   {"TEMP", NULL},
   {"TEMPDIR", NULL},
   {"TMP", NULL},
@@ -684,8 +658,6 @@ static const ExportData default_exports[] = {
   /* Ensure our container environment variable takes precedence over the one
    * set by a container manager. */
   {"container", NULL},
-  /* We always make the zoneinfo available at /usr/share/zoneinfo even if it
-   * is somewhere else outside of the sandbox. */
   {"TZDIR", NULL},
 
   /* Some env vars are common enough and will affect the sandbox badly
@@ -1217,7 +1189,6 @@ flatpak_app_compute_permissions (GKeyFile *app_metadata,
       if (!flatpak_context_load_metadata (app_context, runtime_metadata, error))
         return NULL;
 
-      /* Don't inherit any permissions from the runtime, only things like env vars. */
       flatpak_context_reset_permissions (app_context);
 
       flatpak_context_dump (app_context, "Metadata from runtime");
@@ -1286,7 +1257,7 @@ add_dconf_locks_to_list (GString     *s,
     }
 }
 
-#endif /* HAVE_DCONF */
+#endif
 
 static void
 get_dconf_data (const char  *app_id,
@@ -1332,7 +1303,6 @@ get_dconf_data (const char  *app_id,
   g_info ("Add locks in dir %s", prefix);
   add_dconf_locks_to_list (locks_data, client, prefix);
 
-  /* We allow extra paths for defaults and locks, but not for user values */
   if (paths)
     {
       int i;
@@ -1420,9 +1390,6 @@ flatpak_run_add_dconf_args (FlatpakBwrap *bwrap,
                                     error))
     return FALSE;
 
-  /* We do a one-time conversion of existing dconf settings to a keyfile.
-   * Only do that once the app stops requesting dconf access.
-   */
   if (migrate_path)
     {
       g_autofree char *filename = NULL;
@@ -1776,10 +1743,8 @@ add_tzdata_args (FlatpakBwrap *bwrap,
                                 GLNX_CHASE_MUST_BE_DIRECTORY,
                                 NULL);
 
-  /* Check for host /usr/share/zoneinfo */
   if (tzdir_fd >= 0 && zoneinfo_fd >= 0)
     {
-      /* Here we assume the host timezone file exist in the host data */
       flatpak_bwrap_add_args (bwrap,
                               "--ro-bind", tzdir, "/usr/share/zoneinfo",
                               "--symlink", localtime_content, "/etc/localtime",
@@ -1792,7 +1757,6 @@ add_tzdata_args (FlatpakBwrap *bwrap,
 
       runtime_zoneinfo = g_strconcat ("share/zoneinfo/", raw_timezone, NULL);
 
-      /* Check for runtime /usr/share/zoneinfo */
       runtime_zoneinfo_fd = glnx_chaseat (runtime_fd, runtime_zoneinfo,
                                           GLNX_CHASE_RESOLVE_BENEATH |
                                           GLNX_CHASE_MUST_BE_REGULAR,
@@ -2023,28 +1987,21 @@ setup_seccomp (FlatpakBwrap   *bwrap,
     int                  errnum;
     struct scmp_arg_cmp *arg;
   } syscall_blocklist[] = {
-    /* Block dmesg */
     {SCMP_SYS (syslog), EPERM},
-    /* Useless old syscall */
     {SCMP_SYS (uselib), EPERM},
-    /* Don't allow disabling accounting */
     {SCMP_SYS (acct), EPERM},
-    /* Don't allow reading current quota use */
     {SCMP_SYS (quotactl), EPERM},
 
-    /* Don't allow access to the kernel keyring */
     {SCMP_SYS (add_key), EPERM},
     {SCMP_SYS (keyctl), EPERM},
     {SCMP_SYS (request_key), EPERM},
 
-    /* Scary VM/NUMA ops */
     {SCMP_SYS (move_pages), EPERM},
     {SCMP_SYS (mbind), EPERM},
     {SCMP_SYS (get_mempolicy), EPERM},
     {SCMP_SYS (set_mempolicy), EPERM},
     {SCMP_SYS (migrate_pages), EPERM},
 
-    /* Don't allow subnamespace setups: */
     {SCMP_SYS (unshare), EPERM},
     {SCMP_SYS (setns), EPERM},
     {SCMP_SYS (mount), EPERM},
@@ -2093,21 +2050,16 @@ setup_seccomp (FlatpakBwrap   *bwrap,
     int                  errnum;
     struct scmp_arg_cmp *arg;
   } syscall_nondevel_blocklist[] = {
-    /* Profiling operations; we expect these to be done by tools from outside
-     * the sandbox.  In particular perf has been the source of many CVEs.
-     */
     {SCMP_SYS (perf_event_open), EPERM},
     /* Don't allow you to switch to bsd emulation or whatnot */
     {SCMP_SYS (personality), EPERM, &SCMP_A0 (SCMP_CMP_NE, allowed_personality)},
     {SCMP_SYS (ptrace), EPERM}
   };
-  /* Blocklist all but unix, inet, inet6 and netlink */
   struct
   {
     int             family;
     FlatpakRunFlags flags_mask;
   } socket_family_allowlist[] = {
-    /* NOTE: Keep in numerical order */
     { AF_UNSPEC, 0 },
     { AF_LOCAL, 0 },
     { AF_INET, 0 },
@@ -2259,12 +2211,10 @@ setup_seccomp (FlatpakBwrap   *bwrap,
 
       for (disallowed = last_allowed_family + 1; disallowed < family; disallowed++)
         {
-          /* Blocklist the in-between valid families */
           seccomp_rule_add_exact (seccomp, SCMP_ACT_ERRNO (EAFNOSUPPORT), SCMP_SYS (socket), 1, SCMP_A0 (SCMP_CMP_EQ, disallowed));
         }
       last_allowed_family = family;
     }
-  /* Blocklist the rest */
   seccomp_rule_add_exact (seccomp, SCMP_ACT_ERRNO (EAFNOSUPPORT), SCMP_SYS (socket), 1, SCMP_A0 (SCMP_CMP_GE, last_allowed_family + 1));
 
   if (!glnx_open_anonymous_tmpfile_full (O_RDWR | O_CLOEXEC, "/tmp", &seccomp_tmpf, error))
@@ -2308,7 +2258,6 @@ flatpak_run_setup_usr_links (FlatpakBwrap *bwrap,
 
       g_assert (subdir[0] == '/');
 
-      /* Skip the '/' when using as a subdirectory of the runtime */
       runtime_subdir_fd = glnx_chaseat (runtime_fd, subdir + 1,
                                         GLNX_CHASE_RESOLVE_BENEATH |
                                         GLNX_CHASE_NOFOLLOW,
@@ -2341,7 +2290,6 @@ flatpak_run_setup_usr_links (FlatpakBwrap *bwrap,
     }
 }
 
-/* Directories in /sys to share with the sandbox if accessible. */
 static const char *const sysfs_dirs[] =
 {
   "/sys/block",
@@ -2392,15 +2340,10 @@ flatpak_run_setup_base_argv (FlatpakBwrap   *bwrap,
     {
       if (parent_expose_pids || parent_share_pids)
         {
-          /* If we're joining an existing sandbox's user and process
-           * namespaces, then it should already have creation of
-           * nested user namespaces disabled. */
           flatpak_bwrap_add_arg (bwrap, "--assert-userns-disabled");
         }
       else
         {
-          /* This is a new sandbox, so we need to disable creation of
-           * nested user namespaces. */
           flatpak_bwrap_add_arg (bwrap, "--unshare-user");
           flatpak_bwrap_add_arg (bwrap, "--disable-userns");
         }
@@ -2603,7 +2546,6 @@ flatpak_run_setup_base_argv (FlatpakBwrap   *bwrap,
       pers = PER_LINUX32;
     }
 
-  /* Always set the personallity, and clear all weird flags */
   personality (pers);
 
 #ifdef ENABLE_SECCOMP
@@ -2685,8 +2627,8 @@ forward_file (XdpDbusDocuments *documents,
          This does not support directory export. */
       if (!xdp_dbus_documents_call_add_sync (documents,
                                              g_variant_new ("h", fd_id),
-                                             TRUE, /* reuse */
-                                             FALSE, /* not persistent */
+                                             TRUE,
+                                             FALSE,
                                              fd_list,
                                              &doc_id,
                                              NULL,
@@ -2799,7 +2741,6 @@ add_rest_args (FlatpakBwrap   *bwrap,
             {
               g_autofree char *path = doc_path;
               doc_path = g_filename_to_uri (path, NULL, NULL);
-              /* This should never fail */
               g_assert (doc_path != NULL);
             }
 
@@ -3030,7 +2971,6 @@ regenerate_ld_cache (GPtrArray    *base_argv_array,
     {
       /* For app-dirs we keep one checksum alive, by pointing the active symlink to it */
 
-      /* Rename to known name, possibly overwriting existing ref if race */
       if (renameat (ld_so_dir_fd, tmp_basename, ld_so_dir_fd, checksum) == -1)
         {
           glnx_set_error_from_errno (error);
@@ -3045,8 +2985,6 @@ regenerate_ld_cache (GPtrArray    *base_argv_array,
   return g_steal_fd (&ld_so_fd);
 }
 
-/* Check that this user is actually allowed to run this app. When running
- * from the gnome-initial-setup session, an app filter might not be available. */
 static gboolean
 check_parental_controls (FlatpakDecomposed *app_ref,
                          FlatpakDeploy     *deploy,
@@ -3108,7 +3046,6 @@ check_parental_controls (FlatpakDecomposed *app_ref,
    * extracted from a .desktop file. */
   allowed = mct_app_filter_is_flatpak_ref_allowed (app_filter, flatpak_decomposed_get_ref (app_ref));
 
-  /* Look up the app’s main .desktop file. */
   if (deploy != NULL && allowed)
     {
       g_autoptr(GFile) deploy_dir = NULL;
@@ -3140,7 +3077,7 @@ check_parental_controls (FlatpakDecomposed *app_ref,
                                /* Translators: The placeholder is for an app ref. */
                                _("Running %s is not allowed by the policy set by your administrator"),
                                flatpak_decomposed_get_ref (app_ref));
-#endif  /* HAVE_LIBMALCONTENT */
+#endif
 
   return TRUE;
 }
@@ -3151,10 +3088,10 @@ open_namespace_fd_if_needed (const char *path,
   struct stat s, other_s;
 
   if (stat (path, &s) != 0)
-    return -1; /* No such namespace, ignore */
+    return -1;
 
   if (stat (other_path, &other_s) != 0)
-    return -1; /* No such namespace, ignore */
+    return -1;
 
   /* setns calls fail if the process is already in the desired namespace, hence the
      check here to ensure the namespaces are different. */
@@ -3293,17 +3230,13 @@ flatpak_run_app (FlatpakDecomposed   *app_ref,
   glnx_autofd int original_runtime_fd = -1;
   g_autoptr(GFile) original_runtime_files = NULL;
   g_autoptr(GFile) custom_runtime_files = NULL;
-  /* borrows from either original_runtime_fd or custom_runtime_fd */
   int runtime_fd = -1;
-  /* borrows from either original_runtime_files or custom_runtime_files */
   GFile *runtime_files = NULL;
   const char *original_runtime_target_path = NULL;
   glnx_autofd int original_app_fd = -1;
   g_autoptr(GFile) original_app_files = NULL;
   g_autoptr(GFile) custom_app_files = NULL;
-  /* borrows from either original_app_fd or custom_app_fd */
   int app_fd = -1;
-  /* borrows from either original_app_files or custom_app_files */
   GFile *app_files = NULL;
   const char *original_app_target_path = NULL;
 
@@ -3336,11 +3269,9 @@ flatpak_run_app (FlatpakDecomposed   *app_ref,
   app_arch = flatpak_decomposed_dup_arch (app_ref);
   g_return_val_if_fail (app_arch != NULL, FALSE);
 
-  /* Check the user is allowed to run this flatpak. */
   if (!check_parental_controls (app_ref, app_deploy, cancellable, error))
     return FALSE;
 
-  /* Construct the bwrap context. */
   bwrap = flatpak_bwrap_new (NULL);
   flatpak_bwrap_add_arg (bwrap, flatpak_get_bwrap ());
 
@@ -3477,7 +3408,6 @@ flatpak_run_app (FlatpakDecomposed   *app_ref,
                                                         G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS,
                                                         cancellable,
                                                         &local_error);
-          /* Warn about the migration failures, but don't make them fatal, then you can never run the app */
           if (previous_app_id_dir_info == NULL)
             {
               if  (!g_error_matches (local_error, G_IO_ERROR, G_IO_ERROR_NOT_FOUND) && do_migrate)
@@ -3509,7 +3439,6 @@ flatpak_run_app (FlatpakDecomposed   *app_ref,
                 }
               else
                 {
-                  /* Leave a symlink in place of the old data dir */
                   if (!g_file_make_symbolic_link (previous_app_id_dir, app_id, cancellable, &local_error))
                     {
                       g_warning (_("Failed to create symlink while migrating %s: %s"),
@@ -3519,7 +3448,6 @@ flatpak_run_app (FlatpakDecomposed   *app_ref,
                 }
             }
 
-          /* Give app access to this old dir */
           g_ptr_array_add (previous_app_id_dirs, g_steal_pointer (&previous_app_id_dir));
         }
 
@@ -3688,7 +3616,6 @@ flatpak_run_app (FlatpakDecomposed   *app_ref,
 
   if (original_app_fd >= 0 && original_app_fd != app_fd)
     {
-      /* Put the real Flatpak app in /run/parent/app */
       flatpak_bwrap_add_args (bwrap,
                               "--ro-bind",
                               flatpak_file_get_path_cached (original_app_files),
@@ -3762,7 +3689,6 @@ flatpak_run_app (FlatpakDecomposed   *app_ref,
 
   if (ld_so_fd != -1)
     {
-      /* Don't add to fd_array, its already there */
       flatpak_bwrap_add_arg (bwrap, "--ro-bind-data");
       flatpak_bwrap_add_arg_printf (bwrap, "%d", ld_so_fd);
       flatpak_bwrap_add_arg (bwrap, "/etc/ld.so.cache");
@@ -3834,7 +3760,6 @@ flatpak_run_app (FlatpakDecomposed   *app_ref,
   add_icon_path_args (bwrap);
 
   flatpak_bwrap_add_args (bwrap,
-                          /* Not in base, because we don't want this for flatpak build */
                           "--symlink", "/app/lib/debug/source", "/run/build",
                           "--symlink", "/usr/lib/debug/source", "/run/build-runtime",
                           NULL);
@@ -4012,9 +3937,6 @@ flatpak_run_app (FlatpakDecomposed   *app_ref,
                              g_steal_fd (&instance_id_fd),
                              getpid ());
 
-      /* Ensure we unset O_CLOEXEC for marked fds and rewind fds as needed.
-       * Note that this does not close fds that are not already marked O_CLOEXEC, because
-       * we do want to allow inheriting fds into flatpak run. */
       flatpak_bwrap_child_setup (bwrap->fds, FALSE);
 
       /* flatpak_bwrap_envp_to_args() moved the environment variables to
@@ -4029,7 +3951,6 @@ flatpak_run_app (FlatpakDecomposed   *app_ref,
                                _("Unable to start app"));
           return FALSE;
         }
-      /* Not actually reached... */
     }
 
   if (instance_dir_out)

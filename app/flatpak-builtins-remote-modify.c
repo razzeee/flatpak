@@ -331,7 +331,6 @@ flatpak_builtin_remote_modify (int argc, char **argv, GCancellable *cancellable,
           return flatpak_fail (error, _("Could not update extra metadata for %s"), remote_name);
         }
 
-      /* Reload changed configuration */
       if (!flatpak_dir_recreate_repo (preferred_dir, cancellable, error))
         return FALSE;
     }
@@ -371,7 +370,7 @@ flatpak_complete_remote_modify (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* REMOTE */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, common_options);
       flatpak_complete_options (completion, modify_options);

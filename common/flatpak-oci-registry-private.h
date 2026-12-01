@@ -214,4 +214,4 @@ gboolean flatpak_mirror_image_from_oci (FlatpakOciRegistry    *dst_registry,
                                         GCancellable          *cancellable,
                                         GError               **error);
 
-#endif /* __FLATPAK_OCI_REGISTRY_H__ */
+#endif

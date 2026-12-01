@@ -36,8 +36,6 @@
 #include "flatpak-utils-private.h"
 #include "flatpak-error.h"
 
-/* Note: the code here is copied from flatpak-builtins-mask.c */
-
 static gboolean opt_remove;
 
 static GOptionEntry options[] = {
@@ -136,7 +134,7 @@ flatpak_builtin_pin (int argc, char **argv, GCancellable *cancellable, GError **
                 return FALSE;
             }
           else if (!flatpak_dir_config_append_pattern (dir, "pinned", pattern,
-                                                       TRUE, /* only match runtimes */
+                                                       TRUE,
                                                        NULL, error))
             return FALSE;
         }
@@ -177,7 +175,7 @@ flatpak_complete_pin (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* PATTERN */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
       flatpak_complete_options (completion, user_entries);

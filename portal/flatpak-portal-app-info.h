@@ -29,4 +29,4 @@ GKeyFile * flatpak_invocation_lookup_app_info (GDBusMethodInvocation *invocation
 
 void flatpak_connection_track_name_owners (GDBusConnection *connection);
 
-#endif /* __FLATPAK_PORTAL_APP_INFO_H__ */
+#endif

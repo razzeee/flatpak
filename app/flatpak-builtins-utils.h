@@ -34,7 +34,6 @@
 #define AS_CHECK_VERSION(major, minor, micro) (0)
 #endif
 
-/* Appstream data expires after a day */
 #define FLATPAK_APPSTREAM_TTL 86400
 
 typedef struct RemoteDirPair
@@ -112,8 +111,6 @@ gboolean update_appstream (GPtrArray    *dirs,
                            gboolean      quiet,
                            GCancellable *cancellable,
                            GError      **error);
-
-/* --columns handling */
 
 typedef enum {
   FLATPAK_ELLIPSIZE_MODE_NONE,
@@ -210,4 +207,4 @@ gboolean setup_sideload_repositories (FlatpakTransaction *transaction,
                                       GCancellable       *cancellable,
                                       GError            **error);
 
-#endif /* __FLATPAK_BUILTINS_UTILS_H__ */
+#endif

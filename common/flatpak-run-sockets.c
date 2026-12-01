@@ -21,9 +21,6 @@
 #include "config.h"
 #include "flatpak-run-sockets-private.h"
 
-/* Setup for simple sockets that only need one function goes in this file.
- * Setup for more complicated sockets should go in its own file. */
-
 #include "flatpak-run-cups-private.h"
 #include "flatpak-run-pulseaudio-private.h"
 #include "flatpak-run-wayland-private.h"
@@ -150,11 +147,10 @@ flatpak_run_add_ssh_args (FlatpakBwrap *bwrap)
   auth_socket = g_getenv ("SSH_AUTH_SOCK");
 
   if (!auth_socket)
-    return; /* ssh agent not present */
+    return;
 
   if (!g_file_test (auth_socket, G_FILE_TEST_EXISTS))
     {
-      /* Let's clean it up, so that the application will not try to connect */
       flatpak_bwrap_unset_env (bwrap, "SSH_AUTH_SOCK");
       return;
     }
@@ -165,11 +161,6 @@ flatpak_run_add_ssh_args (FlatpakBwrap *bwrap)
   flatpak_bwrap_set_env (bwrap, "SSH_AUTH_SOCK", sandbox_auth_socket, TRUE);
 }
 
-/*
- * Expose sockets that are available for `flatpak build`, apply_extra, and
- * `flatpak run`, except for D-Bus which is handled separately due to its
- * use of a proxy.
- */
 void
 flatpak_run_add_socket_args_environment (FlatpakBwrap         *bwrap,
                                          FlatpakContextShares  shares,
@@ -218,9 +209,6 @@ flatpak_run_add_socket_args_environment (FlatpakBwrap         *bwrap,
     }
 }
 
-/*
- * Expose sockets that are available for `flatpak run` only.
- */
 void
 flatpak_run_add_socket_args_late (FlatpakBwrap *bwrap,
                                   FlatpakContextShares shares)

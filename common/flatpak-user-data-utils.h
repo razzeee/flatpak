@@ -15,4 +15,4 @@ FLATPAK_EXTERN gboolean flatpak_user_data_delete (const char   *app_id,
 
 G_END_DECLS
 
-#endif /* __FLATPAK_USER_DATA_UTILS_H__ */
+#endif

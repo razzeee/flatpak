@@ -176,7 +176,6 @@ flatpak_password_prompt (const char *prompt, ...)
 
       g_strstrip (buf);
 
-      /* We stole the return, so manual new line */
       g_print ("\n");
       return g_strdup (buf);
     }
@@ -358,7 +357,6 @@ flatpak_parse_numbers (const char *buf,
   return (int *) g_array_free (g_steal_pointer (&numbers), FALSE);
 }
 
-/* Returns a 0-terminated array of ints. Free with g_free */
 int *
 flatpak_numbers_prompt (gboolean default_yes, int min, int max, const char *prompt, ...)
 {

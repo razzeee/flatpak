@@ -75,8 +75,6 @@ static Column all_columns[] = {
   { NULL }
 };
 
-/* Associates a flatpak installation's directory with
- * the list of references for apps and runtimes */
 typedef struct
 {
   FlatpakDir *dir;
@@ -315,7 +313,7 @@ print_table_for_refs (gboolean      print_apps,
                 }
               else if (strcmp (columns[k].name, "options") == 0)
                 {
-                  flatpak_table_printer_add_column (printer, ""); /* Options */
+                  flatpak_table_printer_add_column (printer, "");
 
                   if (refs_array->len > 1)
                     {
@@ -429,7 +427,6 @@ flatpak_builtin_list (int argc, char **argv, GCancellable *cancellable, GError *
       opt_runtime = !opt_app_runtime;
     }
 
-  /* Default to showing installation if we're listing multiple installations */
   if (dirs->len > 1)
     {
       int c = find_column (all_columns, "installation", NULL);

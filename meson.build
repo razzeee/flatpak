@@ -102,7 +102,6 @@ add_project_arguments(
     '-Wno-missing-field-initializers',
     '-Wno-error=missing-field-initializers',
 
-    # Deliberately not warning about these
     '-Wno-unused-parameter',
     '-Wno-error=unused-parameter',
   ]),
@@ -288,7 +287,6 @@ foreach system_executable : [
     endif
 
     if version == ''
-      # Cross-compiling, or unable to parse --version output
       warning(
         'Unable to determine version of @0@ (@1@), please ensure it is >= @2@'.format(
           name, value, required,
@@ -472,7 +470,6 @@ if get_option('system_dbus_proxy') == ''
   )
 endif
 
-# Used for .service files in multiple subdirectories
 service_conf_data = configuration_data()
 service_conf_data.set('libexecdir', get_option('prefix') / get_option('libexecdir'))
 service_conf_data.set('localstatedir', get_option('prefix') / get_option('localstatedir'))

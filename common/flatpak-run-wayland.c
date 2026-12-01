@@ -108,7 +108,6 @@ static void registry_handle_global_remove (void *data,
                                            struct wl_registry *registry,
                                            uint32_t name)
 {
-  /* no-op */
 }
 
 static const struct wl_registry_listener registry_listener = {
@@ -252,7 +251,7 @@ out:
   return res;
 }
 
-#endif /* ENABLE_WAYLAND_SECURITY_CONTEXT */
+#endif
 
 /**
  * flatpak_run_add_wayland_args:
@@ -299,14 +298,13 @@ flatpak_run_add_wayland_args (FlatpakBwrap *bwrap,
                wayland_socket);
       g_assert (security_context_available);
     }
-  /* If security-context is available but we failed to set it up, bail out */
   else if (security_context_available)
     {
       g_debug ("Failed to set up Wayland security context");
       return FALSE;
     }
   else
-#endif /* ENABLE_WAYLAND_SECURITY_CONTEXT */
+#endif
     {
       g_debug ("Using ordinary Wayland socket, without security context");
       wayland_socket = get_wayland_socket_path (wayland_display);

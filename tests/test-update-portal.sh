@@ -63,7 +63,6 @@ for i in {15..1}; do
     sleep 1
 done
 
-# Make sure monitor is dead
 kill -9 $MONITOR_PID
 
 ok "monitor updates"
@@ -78,13 +77,11 @@ ok "null-update self"
 
 make_updated_app test "" master UPDATE3
 
-# Break the repo so that the update fails
 cp -r repos/test/objects repos/test/orig-objects
 find repos/test/objects -name "*.filez" -exec mv {} {}.broken \;
 
 run_with_sandboxed_bus ${test_builddir}/test-update-portal update-fail monitor.pid >&2
 
-# Unbreak it again
 rm -rf repos/test/objects
 mv repos/test/orig-objects repos/test/objects
 
@@ -94,16 +91,13 @@ ${FLATPAK} ${U} mask "org.test.Hello*" >&2
 
 NEW_COMMIT=$(cat repos/test/refs/heads/app/org.test.Hello/$ARCH/master)
 
-# Should not report update due to mask
 run_with_sandboxed_bus ${test_builddir}/test-update-portal monitor monitor.pid > update-monitor.out
 MONITOR_PID=$(cat monitor.pid)
-sleep 4; # 4 secs should be ok, as poll timeout is 1 sec.
+sleep 4;
 assert_not_file_has_content update-monitor.out "remote=${NEW_COMMIT}"
 
-# Make sure monitor is dead
 kill -9 $MONITOR_PID
 
-# Should be a "null" update due to mask
 run_with_sandboxed_bus ${test_builddir}/test-update-portal update-null monitor.pid >&2
 
 ${FLATPAK} ${U} mask --remove "org.test.Hello*" >&2

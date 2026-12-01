@@ -253,7 +253,6 @@ flatpak_get_system_installations (GCancellable *cancellable,
         g_ptr_array_add (installs, g_steal_pointer (&installation));
       else
         {
-          /* Warn about the problem and continue without listing this installation. */
           g_autofree char *dir_name = flatpak_dir_get_name (install_dir);
           g_warning ("Unable to create FlatpakInstallation for %s: %s",
                      dir_name, local_error->message);
@@ -1018,9 +1017,6 @@ end_of_lifed_with_rebase (FlatpakTransaction *transaction,
   if (rebased_to_ref == NULL || remote == NULL)
     return FALSE;
 
-  /* No need to call flatpak_transaction_add_rebase_and_uninstall() here since
-   * we only care about what needs an update
-   */
   g_ptr_array_add (*eol_rebase_refs, g_strdup (ref));
   return TRUE;
 }
@@ -1037,9 +1033,6 @@ transaction_ready (FlatpakTransaction  *transaction,
       GPtrArray *op_related_to_ops = flatpak_transaction_operation_get_related_to_ops (op);  /* (element-type FlatpakTransactionOperation) */
       FlatpakTransactionOperationType type = flatpak_transaction_operation_get_operation_type (op);
 
-      /* There may be an uninstall op if a runtime will now be considered
-       * unused after the updates
-       */
       if (type == FLATPAK_TRANSACTION_OPERATION_UNINSTALL)
         {
           const char *ref = flatpak_transaction_operation_get_ref (op);
@@ -1054,7 +1047,6 @@ transaction_ready (FlatpakTransaction  *transaction,
 
   g_list_free_full (ops, g_object_unref);
 
-  /* Abort the transaction; we only wanted to know what it would do */
   return FALSE;
 }
 
@@ -1117,7 +1109,6 @@ flatpak_installation_list_installed_refs_for_update (FlatpakInstallation *self,
   if (transaction == NULL)
     return NULL;
 
-  /* CLI transactions set this. */
   flatpak_transaction_add_default_dependency_sources (transaction);
 
   installed_refs_hash = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
@@ -1127,7 +1118,6 @@ flatpak_installation_list_installed_refs_for_update (FlatpakInstallation *self,
       FlatpakInstalledRef *installed_ref = g_ptr_array_index (installed_refs, i);
       const char *ref = flatpak_ref_format_ref_cached (FLATPAK_REF (installed_ref));
 
-      /* This hash table will be used later for efficient search */
       g_hash_table_insert (installed_refs_hash, g_strdup (ref), installed_ref);
 
       if (flatpak_transaction_add_update (transaction, ref, NULL, NULL, &local_error))
@@ -1215,12 +1205,8 @@ flatpak_installation_list_installed_refs_for_update (FlatpakInstallation *self,
             }
         }
 
-      /* Note: installed_ref could be NULL if for example op is installing a
-       * related ref of a missing runtime.
-       */
     }
 
-  /* Also handle any renames since those won't be in related_to_ops */
   for (guint i = 0; i < eol_rebase_refs->len; i++)
     {
       const char *rebased_ref = g_ptr_array_index (eol_rebase_refs, i);
@@ -1237,19 +1223,10 @@ flatpak_installation_list_installed_refs_for_update (FlatpakInstallation *self,
         }
     }
 
-  /* Remove non-determinism for the sake of the unit tests */
   g_ptr_array_sort (installed_refs_for_update, installed_ref_compare);
 
   return g_steal_pointer (&installed_refs_for_update);
 }
-
-/* Find all USB and LAN repositories which share the same collection ID as
- * @remote_name, and add a #FlatpakRemote to @remotes for each of them. The caller
- * must initialise @remotes. Returns %TRUE without modifying @remotes if the
- * given remote doesn’t have a collection ID configured or if the @dir doesn’t
- * have a repo.
- *
- * FIXME: If this were async, the parallelisation could be handled in the caller. */
 
 /**
  * flatpak_installation_list_remotes_by_type:
@@ -1293,7 +1270,6 @@ flatpak_installation_list_remotes_by_type (FlatpakInstallation     *self,
   if (!flatpak_dir_maybe_ensure_repo (dir_clone, cancellable, error))
     return NULL;
 
-  /* If NULL or an empty array of types is passed then we list all types */
   for (i = 0; i < NUM_FLATPAK_REMOTE_TYPES; ++i)
     {
       if (types != NULL && num_types != 0)
@@ -1310,7 +1286,6 @@ flatpak_installation_list_remotes_by_type (FlatpakInstallation     *self,
 
   for (i = 0; remote_names[i] != NULL; ++i)
     {
-      /* These days we only support static remotes */
       if (types_filter[FLATPAK_REMOTE_TYPE_STATIC])
         g_ptr_array_add (remotes, flatpak_remote_new_with_dir (remote_names[i],
                                                                dir_clone));
@@ -1370,7 +1345,6 @@ flatpak_installation_modify_remote (FlatpakInstallation *self,
   if (!flatpak_remote_commit (remote, dir_clone, cancellable, error))
     return FALSE;
 
-  /* Make sure we pick up the new config */
   flatpak_installation_drop_caches (self, NULL, NULL);
 
   return TRUE;
@@ -1431,7 +1405,6 @@ flatpak_installation_add_remote (FlatpakInstallation *self,
   if (!flatpak_remote_commit (remote, dir_clone, cancellable, error))
     return FALSE;
 
-  /* Make sure we pick up the new config */
   flatpak_installation_drop_caches (self, NULL, NULL);
 
   return TRUE;
@@ -1472,7 +1445,6 @@ flatpak_installation_remove_remote (FlatpakInstallation *self,
                                   cancellable, error))
     return FALSE;
 
-  /* Make sure we pick up the new config */
   flatpak_installation_drop_caches (self, NULL, NULL);
 
   return TRUE;
@@ -1517,7 +1489,6 @@ flatpak_installation_set_config_sync (FlatpakInstallation *self,
   if (!flatpak_dir_set_config (dir, key, value, error))
     return FALSE;
 
-  /* Make sure we pick up the new config */
   flatpak_installation_drop_caches (self, NULL, NULL);
 
   return TRUE;
@@ -1679,7 +1650,6 @@ flatpak_installation_update_remote_sync (FlatpakInstallation *self,
   if (!flatpak_dir_update_remote_configuration (dir, name, NULL, NULL, cancellable, error))
     return FALSE;
 
-  /* Make sure we pick up the new config */
   flatpak_installation_drop_caches (self, NULL, NULL);
 
   return TRUE;
@@ -1793,7 +1763,6 @@ flatpak_installation_install_bundle (FlatpakInstallation    *self,
   if (remote == NULL)
     return NULL;
 
-  /* Make sure we pick up the new config */
   if (created_remote)
     flatpak_installation_drop_caches (self, NULL, NULL);
 
@@ -2138,7 +2107,6 @@ flatpak_installation_update_full (FlatpakInstallation    *self,
   if (result == NULL)
     return NULL;
 
-  /* We don't get prunable objects if not pulling or if NO_PRUNE is passed */
   if (!(flags & FLATPAK_UPDATE_FLAGS_NO_PULL) && !(flags & FLATPAK_UPDATE_FLAGS_NO_PRUNE))
     flatpak_dir_prune (dir_clone, cancellable, NULL);
 
@@ -2479,7 +2447,6 @@ flatpak_installation_list_remote_refs_sync_full (FlatpakInstallation *self,
     {
       if (only_sideloaded)
         {
-          /* Just return no sideloaded refs rather than a summary download failed error if there are none */
           return g_steal_pointer (&refs);
         }
       else
@@ -2943,7 +2910,7 @@ flatpak_installation_list_remote_related_refs_for_installed_sync (FlatpakInstall
     return NULL;
 
   related = flatpak_dir_find_remote_related (dir, state, decomposed,
-                                             TRUE, /* use_installed_metadata */
+                                             TRUE,
                                              cancellable, error);
   if (related == NULL)
     return NULL;

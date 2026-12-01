@@ -282,7 +282,6 @@ flatpak_related_ref_new (const char *full_ref,
   if (strcmp (parts[0], "app") != 0)
     kind = FLATPAK_REF_KIND_RUNTIME;
 
-  /* Canonicalize the "no subpaths" case */
   if (subpaths && *subpaths == NULL)
     subpaths = NULL;
 

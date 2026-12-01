@@ -146,7 +146,6 @@ compare_by_score (gconstpointer a, gconstpointer b)
   const MatchResult *result_a = a;
   const MatchResult *result_b = b;
 
-  /* Higher scores come first, with newer matches first for equal scores. */
   if (result_a->score != result_b->score)
     return result_a->score > result_b->score ? -1 : 1;
 
@@ -272,7 +271,6 @@ flatpak_builtin_search (int argc, char **argv, GCancellable *cancellable, GError
                                                                 g_free, (GDestroyNotify) match_result_free);
   guint j;
 
-  // We want a store for each remote so we keep the remote information
   // as AsComponent doesn't currently contain that information
   g_autoptr(GPtrArray) remote_stores = get_remote_stores (dirs, opt_arch, cancellable);
   for (j = 0; j < remote_stores->len; ++j)
@@ -324,7 +322,6 @@ flatpak_builtin_search (int argc, char **argv, GCancellable *cancellable, GError
                 continue;
             }
 
-          /* Merge refs across remotes and arches; arch is not shown in the output. */
           FlatpakDecomposed *app_ref = g_object_get_data (G_OBJECT (app), "decomposed");
           g_autofree char *id = flatpak_decomposed_dup_id (app_ref);
           g_autofree char *key = g_strdup_printf ("%s/%s/%s",

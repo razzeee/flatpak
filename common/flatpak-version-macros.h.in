@@ -72,4 +72,4 @@
  * These macros can be used to check the library version in use.
  */
 
-#endif /* __FLATPAK_VERSION_MACROS_H__ */
+#endif

@@ -44,10 +44,8 @@
 #include "writer.h"
 #include "libglnx.h"
 
-/* fh >= REMOTE_FD_OFFSET means the fd is in the writer side, otherwise it is local */
 #define REMOTE_FD_OFFSET ((guint64)G_MAXUINT32)
 
-// Global to store our read-write path
 static char *base_path = NULL;
 static int basefd = -1;
 static int writer_socket = -1;
@@ -128,7 +126,6 @@ callback_readdir (const char *path, void *buf, fuse_fill_dir_t filler,
         return -errno;
     }
 
-  /* Transfers ownership of fd */
   dp = fdopendir (dfd);
   if (dp == NULL)
     return -errno;
@@ -281,7 +278,6 @@ do_open (const char *path, mode_t mode, struct fuse_file_info *finfo)
 
   if ((finfo->flags & O_ACCMODE) == O_RDONLY)
     {
-      /* Read */
       fd = openat (basefd, path, finfo->flags, mode);
       if (fd == -1)
         return -errno;
@@ -290,8 +286,6 @@ do_open (const char *path, mode_t mode, struct fuse_file_info *finfo)
     }
   else
     {
-      /* Write */
-
       fd = request_open (writer_socket, path, mode, finfo->flags);
       if (fd < 0)
         return fd;
@@ -420,9 +414,6 @@ callback_getxattr (const char *path, const char *name, char *value,
   return -ENOTSUP;
 }
 
-/*
- * List the supported extended attributes.
- */
 static int
 callback_listxattr (const char *path, char *list, size_t size)
 {
@@ -430,9 +421,6 @@ callback_listxattr (const char *path, char *list, size_t size)
 
 }
 
-/*
- * Remove an extended attribute.
- */
 static int
 callback_removexattr (const char *path, const char *name)
 {
@@ -464,7 +452,6 @@ struct fuse_operations callback_oper = {
   .fsync = callback_fsync,
   .access = callback_access,
 
-  /* Extended attributes support for userland interaction */
   .setxattr = callback_setxattr,
   .getxattr = callback_getxattr,
   .listxattr = callback_listxattr,
@@ -612,13 +599,11 @@ main (int argc, char *argv[])
 
       if (pid == 0)
         {
-          /* writer process */
           close (sockets[0]);
           do_writer (basefd, sockets[1], -1);
           goto out;
         }
 
-      /* Main process */
       close (sockets[1]);
       writer_socket = sockets[0];
     }

@@ -30,7 +30,6 @@ char **flatpak_get_current_locale_langs (void);
 const GPtrArray *flatpak_get_system_locales (void);
 const GPtrArray *flatpak_get_user_locales (void);
 
-/* Only for regression tests, should not be used directly */
 GDBusProxy *flatpak_locale_get_localed_dbus_proxy (void);
 void flatpak_get_locale_langs_from_localed_dbus (GDBusProxy *proxy,
                                                  GPtrArray  *langs);

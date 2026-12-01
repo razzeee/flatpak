@@ -38,4 +38,4 @@ gboolean flatpak_oci_signatures_verify (FlatpakOciSignatures *self,
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(FlatpakOciSignatures, flatpak_oci_signatures_free)
 
-#endif /* __FLATPAK_OCI_SIGNATURES_H__ */
+#endif

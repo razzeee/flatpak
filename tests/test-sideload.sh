@@ -31,10 +31,8 @@ USE_COLLECTIONS_IN_CLIENT=yes
 skip_without_bwrap
 skip_revokefs_without_fuse
 
-#Regular repo
 setup_repo
 
-# Ensure we have the full locale extension:
 ${FLATPAK} ${U} config  --set languages "*" >&2
 
 ${FLATPAK} ${U} install -y test-repo org.test.Hello >&2
@@ -83,7 +81,6 @@ done
 
 ok "listed native and USB sideloaded refs"
 
-# This one uses the sideload repo in /run, the rest in the flatpak dir
 ln -s $SIDELOAD_REPO $SIDELOAD_REPO_LINK2
 
 ${FLATPAK} ${U} install -y test-repo org.test.Hello >&2
@@ -106,7 +103,6 @@ ln -s $SIDELOAD_REPO $SIDELOAD_REPO_LINK
 
 ok "installed w/ runtime sideload option"
 
-# Remove old appstream checkouts so we can update from the sideload
 rm -rf $FL_DIR/appstream/test-repo/$ARCH/
 rm -rf $FL_DIR/repo/refs/remotes/test-repo/appstream2/$ARCH
 ostree prune --repo=$FL_DIR/repo --refs-only >&2
@@ -120,13 +116,11 @@ ok "updated sideloaded appstream"
 ${FLATPAK} ${U} remote-modify --url="http://127.0.0.1:${port}/test" test-repo >&2
 ${FLATPAK} ${U} uninstall -y --all >&2
 
-# Disable sideload repo and "break" online repo
 rm $SIDELOAD_REPO_LINK
 mv repos/test/objects repos/test/objects.disabled
 
 httpd_clear_log
 
-# Ensure this fails (but still loads summary)
 if ${FLATPAK} ${U} install -y test-repo org.test.Hello &> install-error-log; then
     assert_not_reached "Disabled online install broken"
 fi
@@ -138,20 +132,17 @@ ln -s $SIDELOAD_REPO $SIDELOAD_REPO_LINK
 ${FLATPAK} ${U} install -y test-repo org.test.Hello >&2
 assert_has_file $FL_DIR/app/org.test.Hello/$ARCH/master/active/metadata
 
-# Re-enable online repo
 mv repos/test/objects.disabled repos/test/objects
 
 ok "installed sideloaded app when online"
 
 OLD_COMMIT=$(cat repos/test/refs/heads/app/org.test.Hello/${ARCH}/master)
 
-# Make new app version
 make_updated_app
 update_repo
 
 NEW_COMMIT=$(cat repos/test/refs/heads/app/org.test.Hello/$ARCH/master)
 
-# (Re)install the new version (online), ensure we used sideload repo for objects shared between new and old version
 SHARED_OBJECT=$(ostree ls --repo=repos/test -C app/org.test.Hello/$ARCH/master /files/share/applications/org.test.Hello.desktop | awk '{ print $5 }')
 SHARED_OBJECT_PATH=$(commit_to_path $SHARED_OBJECT filez)
 ${FLATPAK} ${U} uninstall -y app/org.test.Hello/$ARCH/master >&2
@@ -161,18 +152,15 @@ ${FLATPAK} ${U} install -y app/org.test.Hello/$ARCH/master >&2
 
 assert_not_file_has_content httpd-log "GET /test/${SHARED_OBJECT_PATH}"
 
-# Prepare sideload repo for NEW_COMMIT
 ${FLATPAK} ${U} create-usb --destination-repo=repo2 usb_dir org.test.Hello >&2
 
 UPDATED_COMMIT=$( ${FLATPAK} ${U} info --show-commit app/org.test.Hello/${ARCH}/master )
 assert_streq "$NEW_COMMIT" "$UPDATED_COMMIT"
 
-# Update again should do nothing
 ${FLATPAK} ${U} update -y >&2
 UPDATED_COMMIT=$( ${FLATPAK} ${U} info --show-commit app/org.test.Hello/${ARCH}/master )
 assert_streq "$NEW_COMMIT" "$UPDATED_COMMIT"
 
-# Ensure that offline update don't downgrade to older version
 ${FLATPAK} ${U} remote-modify --url="http://no.127.0.0.1:${port}/test" test-repo >&2
 ${FLATPAK} ${U} update -y >&2
 UPDATED_COMMIT=$( ${FLATPAK} ${U} info --show-commit app/org.test.Hello/${ARCH}/master )
@@ -185,7 +173,6 @@ if [ x${USE_SYSTEMDIR-} == xyes ]; then
     ${FLATPAK} ${U} uninstall -y --no-related org.test.Hello >&2
     ${FLATPAK} ${U} install -y org.test.Hello >&2
 else
-    # Try (offline) to update to the old version
     ${FLATPAK} ${U} update -y --commit $OLD_COMMIT org.test.Hello >&2
 fi
 
@@ -194,20 +181,16 @@ assert_streq "$OLD_COMMIT" "$UPDATED_COMMIT"
 
 ok "update to explicit old version"
 
-# Switch to updated usb repo
 mv usb_dir/repo usb_dir/repo.old
 mv usb_dir/repo2 usb_dir/repo
 
-# Try with --sideload-repo instead of config
 rm $SIDELOAD_REPO_LINK
 
-# And update to it (offline)
 ${FLATPAK} ${U} update -y --sideload-repo=${SIDELOAD_REPO} >&2
 
 UPDATED_COMMIT=$( ${FLATPAK} ${U} info --show-commit app/org.test.Hello/${ARCH}/master )
 assert_streq "$NEW_COMMIT" "$UPDATED_COMMIT"
 
-# Re enable (go online)
 ${FLATPAK} ${U} remote-modify --url="http://127.0.0.1:${port}/test" test-repo >&2
 
 ok "update offline to new version"

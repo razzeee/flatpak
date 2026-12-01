@@ -59,8 +59,6 @@ typedef enum {
   FLATPAK_SPAWN_SUPPORT_FLAGS_NONE = 0
 } FlatpakSpawnSupportFlags;
 
-/* The same flag is reused: this feature is available under the same
- * circumstances */
 #define FLATPAK_SPAWN_SUPPORT_FLAGS_SHARE_PIDS FLATPAK_SPAWN_SUPPORT_FLAGS_EXPOSE_PIDS
 
 #define FLATPAK_SPAWN_FLAGS_ALL (FLATPAK_SPAWN_FLAGS_CLEAR_ENV | \
@@ -84,4 +82,4 @@ typedef enum {
                                          FLATPAK_SPAWN_SANDBOX_FLAGS_SHARE_SHM | \
                                          FLATPAK_SPAWN_SANDBOX_FLAGS_SHARE_DEVICES)
 
-#endif /* __FLATPAK_PORTAL_H__ */
+#endif

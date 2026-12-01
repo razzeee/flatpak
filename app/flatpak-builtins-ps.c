@@ -134,7 +134,6 @@ enumerate_instances (Column *columns, GError **error)
   instances = flatpak_instance_get_all ();
   if (instances->len == 0)
     {
-      /* nothing to show */
       return TRUE;
     }
 

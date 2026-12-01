@@ -55,7 +55,7 @@ typedef enum {
   FLATPAK_CONTEXT_SOCKET_PULSEAUDIO  = 1 << 2,
   FLATPAK_CONTEXT_SOCKET_SESSION_BUS = 1 << 3,
   FLATPAK_CONTEXT_SOCKET_SYSTEM_BUS  = 1 << 4,
-  FLATPAK_CONTEXT_SOCKET_FALLBACK_X11 = 1 << 5, /* For backwards compat, not used internally */
+  FLATPAK_CONTEXT_SOCKET_FALLBACK_X11 = 1 << 5,
   FLATPAK_CONTEXT_SOCKET_SSH_AUTH    = 1 << 6,
   FLATPAK_CONTEXT_SOCKET_PCSC        = 1 << 7,
   FLATPAK_CONTEXT_SOCKET_CUPS        = 1 << 8,
@@ -106,7 +106,6 @@ struct FlatpakContext
   GHashTable            *hidden_usb_devices;
 };
 
-/* Gets a single condition as param and returns whether the condition is true. */
 typedef gboolean (*FlatpakContextConditionEvaluator) (FlatpakContextConditions condition);
 
 extern const char *flatpak_context_sockets[];
@@ -215,4 +214,4 @@ FlatpakContextDevices flatpak_context_compute_allowed_devices (FlatpakContext   
 FlatpakContextFeatures flatpak_context_compute_allowed_features (FlatpakContext                   *context,
                                                                 FlatpakContextConditionEvaluator  evaluator);
 
-#endif /* __FLATPAK_CONTEXT_H__ */
+#endif

@@ -88,7 +88,6 @@ fsck_one_object (OstreeRepo      *repo,
   return FSCK_STATUS_OK;
 }
 
-/* This is used for leaf object types */
 static FsckStatus
 fsck_leaf_object (OstreeRepo      *repo,
                   const char      *checksum,
@@ -134,7 +133,6 @@ fsck_dirtree (OstreeRepo *repo,
   if (g_hash_table_lookup_extended (object_status_cache, key, NULL, &cached_status))
     return GPOINTER_TO_INT (cached_status);
 
-  /* First verify the dirtree itself */
   status = fsck_one_object (repo, checksum, OSTREE_OBJECT_TYPE_DIR_TREE, partial);
 
   if (status == FSCK_STATUS_OK)
@@ -149,13 +147,11 @@ fsck_dirtree (OstreeRepo *repo,
         }
       else
         {
-          /* Then its children, recursively */
           while (TRUE)
             {
               iterres = ostree_repo_commit_traverse_iter_next (&iter, NULL, &local_error);
               if (iterres == OSTREE_REPO_COMMIT_ITER_RESULT_ERROR)
                 {
-                  /* Some internal error in the dir-object */
                   g_print ("%s\n", local_error->message);
                   g_clear_error (&local_error);
                   status = MAX (status, FSCK_STATUS_HAS_INVALID_OBJECTS);
@@ -373,7 +369,6 @@ flatpak_builtin_repair (int argc, char **argv, GCancellable *cancellable, GError
   object_status_cache = g_hash_table_new_full (ostree_hash_object_name, g_variant_equal,
                                                (GDestroyNotify) g_variant_unref, NULL);
 
-  /* Validate that the commit for each ref is available */
   if (!ostree_repo_list_refs (repo, NULL, &all_refs, cancellable, error))
     return FALSE;
 
@@ -391,14 +386,12 @@ flatpak_builtin_repair (int argc, char **argv, GCancellable *cancellable, GError
     if (!ostree_parse_refspec (refspec, &remote, &ref_name, error))
       return FALSE;
 
-    /* Does this look like a regular ref? */
     ref = flatpak_decomposed_new_from_ref (ref_name, NULL);
     if (ref == NULL)
       continue;
 
     origin = flatpak_dir_get_origin (dir, ref, cancellable, NULL);
 
-    /* If so, is it deployed, and from this remote? */
     if (remote == NULL || g_strcmp0 (origin, remote) != 0)
       {
         if (!opt_dry_run)
@@ -453,9 +446,6 @@ flatpak_builtin_repair (int argc, char **argv, GCancellable *cancellable, GError
           (void) ostree_repo_set_ref_immediate (repo, remote, ref_name, NULL,
                                                 cancellable, NULL);
 
-        /* If using fancy output, print another trailing newline, so the next
-         * progress line won't overwrite these errors.
-         */
         if (flatpak_fancy_output () && i < g_hash_table_size (all_refs))
           g_print ("\n");
       }
@@ -474,7 +464,6 @@ flatpak_builtin_repair (int argc, char **argv, GCancellable *cancellable, GError
     if (remote == NULL)
       continue;
 
-    /* Does this look like a regular ref? */
     if (!g_str_has_prefix (ref_name, "app/") && !g_str_has_prefix (ref_name, "runtime/"))
       continue;
 
@@ -540,7 +529,6 @@ flatpak_builtin_repair (int argc, char **argv, GCancellable *cancellable, GError
         if (!ostree_parse_refspec (refspec, &remote, &ref_name, error))
           return FALSE;
 
-        /* Does this look like an appstream ref? */
         if (g_str_has_prefix (ref_name, "appstream"))
           {
             g_auto(GStrv) parts = g_strsplit (ref_name, "/", 0);

@@ -66,8 +66,6 @@ assert_has_file checked-out/metadata
 
 ok "import oci"
 
-# Trying installing the bundle directly
-
 ${FLATPAK} build-bundle --runtime --oci $FL_GPGARGS repos/oci oci/platform-image org.test.Platform >&2
 
 ${FLATPAK} --user list --columns=application,origin > flatpak-list
@@ -87,8 +85,6 @@ assert_file_has_content remotes-list '^platform-origin'
 ${FLATPAK} ${U} -y uninstall org.test.Platform >&2
 
 ok "install oci"
-
-# Trying installing an OCI archive bundle
 
 (cd oci/platform-image && tar cf - .) > oci/platform-image.tar
 

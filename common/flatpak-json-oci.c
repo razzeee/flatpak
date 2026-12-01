@@ -574,7 +574,6 @@ flatpak_oci_index_get_only_manifest (FlatpakOciIndex *self)
            strcmp (m->parent.mediatype, FLATPAK_DOCKER_MEDIA_TYPE_IMAGE_MANIFEST2) != 0))
         continue;
 
-      /* multiple manifests */
       if (manifest != NULL)
         return NULL;
 
@@ -759,7 +758,6 @@ flatpak_oci_image_new (void)
 
   image = g_object_new (FLATPAK_TYPE_OCI_IMAGE, NULL);
 
-  /* Some default values */
   image->created = g_time_val_to_iso8601 (&stamp);
   image->architecture = g_strdup ("arm64");
   image->os = g_strdup ("linux");

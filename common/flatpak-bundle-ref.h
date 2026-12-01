@@ -66,4 +66,4 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC (FlatpakBundleRef, g_object_unref)
 
 G_END_DECLS
 
-#endif /* __FLATPAK_BUNDLE_REF_H__ */
+#endif

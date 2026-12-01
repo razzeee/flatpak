@@ -182,7 +182,7 @@ list_remotes (GPtrArray *dirs, Column *columns, GCancellable *cancellable, GErro
                   gboolean gpg_verify = TRUE;
                   g_autofree char *filter = flatpak_dir_get_remote_filter (dir, remote_name);
 
-                  flatpak_table_printer_add_column (printer, ""); /* Options */
+                  flatpak_table_printer_add_column (printer, "");
 
                   if (dirs->len > 1)
                     {

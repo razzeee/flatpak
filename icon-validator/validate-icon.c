@@ -78,7 +78,6 @@ validate_icon (const char *arg_width,
     }
   else
     {
-      /* Sanity check for vector files */
       max_height = max_width = 4096;
     }
 
@@ -101,11 +100,6 @@ validate_icon (const char *arg_width,
       return 1;
     }
 
-  /* Print the format and size for consumption by (at least) the dynamic
-   * launcher portal. xdg-desktop-portal has a copy of this file. Use a
-   * GKeyFile so the output can be easily extended in the future in a backwards
-   * compatible way.
-   */
   key_file = g_key_file_new ();
   g_key_file_set_string (key_file, ICON_VALIDATOR_GROUP, "format", name);
   g_key_file_set_integer (key_file, ICON_VALIDATOR_GROUP, "width", width);
@@ -142,7 +136,6 @@ flatpak_get_bwrap (void)
 static gboolean
 path_is_usrmerged (const char *dir)
 {
-  /* does /dir point to /usr/dir? */
   g_autofree char *target = NULL;
   GStatBuf stat_buf_src, stat_buf_target;
 

@@ -129,7 +129,6 @@ http_incoming (GSocketService    *service,
 
   g_assert_true (data->request != NULL);
 
-  /* For the test, just assume any connection is a valid use of the web flow */
   g_info ("handling incoming http request");
 
   g_info ("emitting webflow done");
@@ -167,7 +166,7 @@ handle_request_close (FlatpakAuthenticatorRequest *object,
   else
     {
       g_info ("Ignored webflow cancel by client");
-      finish_request_ref_tokens (data); /* Silently succeed anyway */
+      finish_request_ref_tokens (data);
     }
 
   token_request_data_free (data);
@@ -321,7 +320,6 @@ message_handler (const gchar   *log_domain,
                  const gchar   *message,
                  gpointer       user_data)
 {
-  /* Make this look like normal console output */
   if (log_level & (G_LOG_LEVEL_DEBUG | G_LOG_LEVEL_INFO))
     g_printerr ("F: %s\n", message);
   else

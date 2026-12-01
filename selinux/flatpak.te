@@ -5,9 +5,6 @@ policy_module(flatpak, 0.0.1)
 # over dbus-daemon. This module fixes that by creating an unconfined
 # domain with some additional dbus permissions.
 
-# I did try to make the domain confined, but it needs a lot of
-# permissions and my selinux-foo just isn't good enough.
-
 type flatpak_helper_t;
 type flatpak_helper_exec_t;
 init_daemon_domain(flatpak_helper_t, flatpak_helper_exec_t)
@@ -28,7 +25,6 @@ optional_policy(`
     dbus_stub()
     dbus_system_domain(flatpak_helper_t, flatpak_helper_exec_t)
 
-    # Allow passing the revokefs socket over dbus
     allow system_dbusd_t flatpak_helper_t:unix_stream_socket rw_stream_socket_perms;
 ')
 

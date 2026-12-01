@@ -75,9 +75,6 @@ ok () {
 
 test_tmpdir=$(pwd)
 
-# Sanity check that we're in a tmpdir that has
-# just .testtmp (created by tap-driver for `make check`,
-# or nothing at all (as ginstest-runner does)
 if ! test -f .testtmp; then
     files=$(ls)
     if test -n "${files}"; then
@@ -151,14 +148,8 @@ if [ "${USE_SYSTEMDIR-}" == yes ] ; then
     export U=
     export INVERT_U=--user
     if [ "${HAVE_SYSTEM_HELPER-}" == 1 ] && [ "${UID}" != 0 ] ; then
-        # If system helper is compiled during build and will actually be
-        # used at runtime eg. UID != 0, Flatpak stores summary caches
-        # in the user's XDG cache directory
         export FL_CACHE_DIR="${XDG_CACHE_HOME}/flatpak/system-cache"
     else
-        # If the system helper is unavailable at build time, or it
-        # cannot be used eg. UID == 0 Flatpak uses the repo-local cache
-        # directory.
         export FL_CACHE_DIR="$FL_DIR/repo/tmp/cache"
     fi
 else
@@ -313,7 +304,6 @@ export FL_GPG_HOMEDIR="${TEST_DATA_DIR}/gpghome"
 export FL_GPG_HOMEDIR2="${TEST_DATA_DIR}/gpghome2"
 mkdir -p "${FL_GPG_HOMEDIR}"
 mkdir -p "${FL_GPG_HOMEDIR2}"
-# This need to be writable, so copy the keys
 cp "$(dirname "$0")"/test-keyring/*.gpg "${FL_GPG_HOMEDIR}/"
 cp "$(dirname "$0")"/test-keyring2/*.gpg "${FL_GPG_HOMEDIR2}/"
 
@@ -573,11 +563,9 @@ run_sh () {
     ${FLATPAK_CMD_PREFIX} flatpak run --command=bash ${ARGS-} "${ID}" -c "$*"
 }
 
-# true, false, or empty for indeterminate
 _flatpak_bwrap_works=
 
 if [ -z "${FLATPAK_BWRAP:-}" ]; then
-    # running installed-tests: assume we know what we're doing
     _flatpak_bwrap_works=true
 elif ! "$FLATPAK_BWRAP" --unshare-ipc --unshare-net --unshare-pid \
         --ro-bind / / /bin/true > bwrap-result 2>&1; then
@@ -591,7 +579,6 @@ have_working_bwrap() {
     return $?
 }
 
-# Use to skip all of these tests
 skip() {
     echo "1..0 # SKIP" "$@"
     exit 0

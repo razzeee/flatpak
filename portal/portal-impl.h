@@ -35,4 +35,4 @@ typedef struct {
 void                  load_installed_portals     (gboolean opt_verbose);
 PortalImplementation *find_portal_implementation (const char *interface);
 
-#endif  /* __PORTAL_IMPL_H__ */
+#endif

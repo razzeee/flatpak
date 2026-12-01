@@ -132,8 +132,6 @@ static void context_parse_args (FlatpakContext *context,
                                 GError        **error,
                                 ...) G_GNUC_NULL_TERMINATED;
 
-/* Parse @arg_array, which does not include argv[0], as command-line
- * options. */
 static void
 context_parse_argv (FlatpakContext *context,
                     GError        **error,
@@ -434,9 +432,7 @@ test_context_merge_fs (void)
                                           &local_error);
       g_assert_no_error (local_error);
       g_test_message ("%s=%s", FLATPAK_METADATA_KEY_FILESYSTEMS, filesystems);
-      /* !host:reset is serialized first */
       g_assert_true (g_str_has_prefix (filesystems, "!host:reset;"));
-      /* The rest are serialized in arbitrary order */
       g_assert_nonnull (strstr (filesystems, ";!host;"));
       g_assert_null (strstr (filesystems, "/one"));
       g_assert_nonnull (strstr (filesystems, ";/two;"));
@@ -444,11 +440,9 @@ test_context_merge_fs (void)
       g_assert_nonnull (strstr (filesystems, ";/four;"));
 
       flatpak_context_to_args (lowest, args);
-      /* !host:reset is serialized first */
       g_assert_cmpuint (args->len, >, 0);
       g_assert_cmpstr (g_ptr_array_index (args, 0), ==,
                        "--nofilesystem=host:reset");
-      /* The rest are serialized in arbitrary order */
       g_assert_true (g_ptr_array_find_with_equal_func (args, "--nofilesystem=host", g_str_equal, NULL));
       g_assert_false (g_ptr_array_find_with_equal_func (args, "--filesystem=/one", str_has_prefix, NULL));
       g_assert_false (g_ptr_array_find_with_equal_func (args, "--nofilesystem=/one", str_has_prefix, NULL));
@@ -492,10 +486,6 @@ test_persist_trailing_slash (void)
   g_assert_true (g_hash_table_contains (context->persistent, "no-slash"));
 }
 
-/* flatpak_context_to_args() is used to serialize the command-line options
- * of flatpak-run(1) into the [Instance] extra-args of /.flatpak-info, from
- * where they are given back to flatpak-run(1) when a sandboxed app uses
- * flatpak-spawn(1), so everything it produces has to be a valid option. */
 static void
 test_context_bus_policy_args (void)
 {
@@ -524,7 +514,6 @@ test_context_bus_policy_args (void)
   context_parse_argv (reparsed, &local_error, args);
   g_assert_no_error (local_error);
 
-  /* Serialized in arbitrary order */
   g_assert_true (g_ptr_array_find_with_equal_func (args, "--own-name=org.example.Own", g_str_equal, NULL));
   g_assert_true (g_ptr_array_find_with_equal_func (args, "--talk-name=org.example.Talk", g_str_equal, NULL));
   g_assert_true (g_ptr_array_find_with_equal_func (args, "--no-talk-name=org.example.NoTalk", g_str_equal, NULL));
@@ -652,7 +641,6 @@ test_usb_rules_all (void)
   g_autoptr(GError) local_error = NULL;
   gboolean ret = FALSE;
 
-  /* Valid USB 'all' rule */
   ret = flatpak_usb_parse_usb_rule ("all", &usb_rule, &local_error);
   g_assert_true (ret);
   g_assert_no_error (local_error);
@@ -664,7 +652,6 @@ test_usb_rules_all (void)
     }
   g_clear_pointer (&usb_rule, flatpak_usb_rule_free);
 
-  /* Invalid USB 'all' rule */
   ret = flatpak_usb_parse_usb_rule ("all:09", &usb_rule, &local_error);
   g_assert_false (ret);
   g_assert_null (usb_rule);
@@ -679,7 +666,6 @@ test_usb_rules_cls (void)
   g_autoptr(GError) local_error = NULL;
   gboolean ret = FALSE;
 
-  /* Valid USB 'cls' rules */
   ret = flatpak_usb_parse_usb_rule ("cls:09:03", &usb_rule, &local_error);
   g_assert_true (ret);
   g_assert_no_error (local_error);
@@ -712,7 +698,6 @@ test_usb_rules_cls (void)
   g_assert_no_error (local_error);
   g_clear_pointer (&usb_rule, flatpak_usb_rule_free);
 
-  /* Invalid USB 'cls' rules */
   ret = flatpak_usb_parse_usb_rule ("cls:0009:0003", &usb_rule, &local_error);
   g_assert_false (ret);
   g_assert_null (usb_rule);
@@ -756,7 +741,6 @@ test_usb_rules_dev (void)
   g_autoptr(GError) local_error = NULL;
   gboolean ret = FALSE;
 
-  /* Valid USB 'dev' rules */
   ret = flatpak_usb_parse_usb_rule ("dev:0060", &usb_rule, &local_error);
   g_assert_true (ret);
   g_assert_no_error (local_error);
@@ -774,7 +758,6 @@ test_usb_rules_dev (void)
   g_assert_no_error (local_error);
   g_clear_pointer (&usb_rule, flatpak_usb_rule_free);
 
-  /* Invalid USB 'dev' rules */
   ret = flatpak_usb_parse_usb_rule ("dev:00", &usb_rule, &local_error);
   g_assert_false (ret);
   g_assert_null (usb_rule);
@@ -804,7 +787,6 @@ test_usb_rules_vnd (void)
   g_autoptr(GError) local_error = NULL;
   gboolean ret = FALSE;
 
-  /* Valid USB 'vnd' rules */
   ret = flatpak_usb_parse_usb_rule ("vnd:0fd9", &usb_rule, &local_error);
   g_assert_true (ret);
   g_assert_no_error (local_error);
@@ -822,7 +804,6 @@ test_usb_rules_vnd (void)
   g_assert_no_error (local_error);
   g_clear_pointer (&usb_rule, flatpak_usb_rule_free);
 
-  /* Invalid USB 'vnd' rules */
   ret = flatpak_usb_parse_usb_rule ("vnd:00", &usb_rule, &local_error);
   g_assert_false (ret);
   g_assert_null (usb_rule);
@@ -903,7 +884,6 @@ test_usb_query_simple (void)
     }
   g_clear_pointer (&usb_query, flatpak_usb_query_free);
 
-  /* Invalid USB query */
   ret = flatpak_usb_parse_usb ("all:0123", &usb_query, &local_error);
   g_assert_false (ret);
   g_assert_null (usb_query);
@@ -911,7 +891,6 @@ test_usb_query_simple (void)
   g_clear_pointer (&usb_query, flatpak_usb_query_free);
   g_clear_error (&local_error);
 
-  /* Invalid empty USB query */
   ret = flatpak_usb_parse_usb ("", &usb_query, &local_error);
   g_assert_false (ret);
   g_assert_null (usb_query);
@@ -976,7 +955,6 @@ test_usb_query_device_and_vendor (void)
     }
   g_clear_pointer (&usb_query, flatpak_usb_query_free);
 
-  /* Device without vendor is invalid */
   ret = flatpak_usb_parse_usb ("dev:0063", &usb_query, &local_error);
   g_assert_false (ret);
   g_assert_null (usb_query);
@@ -984,7 +962,6 @@ test_usb_query_device_and_vendor (void)
   g_clear_pointer (&usb_query, flatpak_usb_query_free);
   g_clear_error (&local_error);
 
-  /* 'all' in the query invalidates further rules */
   ret = flatpak_usb_parse_usb ("all+dev:0063", &usb_query, &local_error);
   g_assert_false (ret);
   g_assert_null (usb_query);
@@ -1005,7 +982,6 @@ test_devices (void)
 {
   FlatpakContextDevices devices;
 
-  /* single layer behavior */
   g_autoptr(GKeyFile) keyfile = g_key_file_new ();
   g_key_file_set_value (keyfile,
                         FLATPAK_METADATA_GROUP_CONTEXT,
@@ -1017,7 +993,6 @@ test_devices (void)
   devices = flatpak_context_compute_allowed_devices (context1, NULL);
   g_assert_cmpint (devices, ==, FLATPAK_CONTEXT_DEVICE_INPUT);
 
-  /* conditional in the next layer gives access to all */
   g_autoptr(GKeyFile) keyfile2 = g_key_file_new ();
   g_key_file_set_value (keyfile2,
                         FLATPAK_METADATA_GROUP_CONTEXT,
@@ -1029,7 +1004,6 @@ test_devices (void)
   devices = flatpak_context_compute_allowed_devices (context1, NULL);
   g_assert_cmpint (devices, ==, FLATPAK_CONTEXT_DEVICE_INPUT | FLATPAK_CONTEXT_DEVICE_ALL);
 
-  /* removing permission in the next layer should result in no permission */
   g_autoptr(GKeyFile) keyfile3 = g_key_file_new ();
   g_key_file_set_value (keyfile3,
                         FLATPAK_METADATA_GROUP_CONTEXT,
@@ -1041,7 +1015,6 @@ test_devices (void)
   devices = flatpak_context_compute_allowed_devices (context1, NULL);
   g_assert_cmpint (devices, ==, FLATPAK_CONTEXT_DEVICE_INPUT);
 
-  /* the previous conditional gets reset by specifying all or !all */
   g_autoptr(GKeyFile) keyfile4 = g_key_file_new ();
   g_key_file_set_value (keyfile4,
                         FLATPAK_METADATA_GROUP_CONTEXT,
@@ -1077,7 +1050,6 @@ test_sockets (void)
 {
   FlatpakContextSockets sockets;
 
-  /* test fallback-x11 special handling */
   g_autoptr(GKeyFile) keyfile1 = g_key_file_new ();
   g_key_file_set_value (keyfile1,
                         FLATPAK_METADATA_GROUP_CONTEXT,

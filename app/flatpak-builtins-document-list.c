@@ -217,7 +217,7 @@ flatpak_complete_document_list (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* APPID */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
       flatpak_complete_columns (completion, all_columns);

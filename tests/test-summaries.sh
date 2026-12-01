@@ -111,7 +111,6 @@ verify_subsummaries() {
         FROM=$(echo "$DELTA" | cut -d "-" -f 1)
         TO=$(echo $DELTA | cut -d "-" -f 2)
 
-        # All TO should be in an active SUBSET
         if [[ "$ACTIVE_SUBSETS" != *"$TO"* ]]; then
             assert_not_reached
         fi
@@ -135,14 +134,12 @@ verify_subsummaries() {
 
 set +x
 
-# A non-default arch (that isn't compatible)
 if [ "$ARCH" == x86_64 ] || [ "$ARCH" == i386 ]; then
     OTHER_ARCH=aarch64
 else
     OTHER_ARCH=x86_64
 fi
 
-# Set up some arches, including the current one
 declare -A arches
 for A in x86_64 aarch64 arm $($FLATPAK --supported-arches); do
     arches[$A]=1
@@ -150,19 +147,16 @@ done
 ARCHES=${!arches[*]}
 
 for A in $ARCHES; do
-    # Create runtimes for all arches (based on $ARCH version)
     if [ $A != $ARCH ]; then
         $FLATPAK build-commit-from  ${GPGARGS} --src-ref=runtime/org.test.Platform/$ARCH/master repos/test runtime/org.test.Platform/$A/master >&2
     fi
 
-    # Create a bunch of apps (for all arches)
     for I in $(seq 10); do
         make_app org.app.App$I $A repos/test
     done
 
     update_repo
 
-    # Make sure we have no superfluous summary files
     verify_subsummaries repos/test
 done
 
@@ -173,19 +167,16 @@ ok subsummary update generations
 ACTIVE_SUBSET=$(active_subset repos/test)
 ACTIVE_SUBSET_OTHER=$(active_subset_for_arch repos/test $OTHER_ARCH)
 
-# Ensure we have no initial cache
 rm -rf $FL_CACHE_DIR/summaries/*
 
 assert_not_has_file $FL_CACHE_DIR/summaries/test-repo-${ACTIVE_SUBSET}.sub
 assert_not_has_file $FL_CACHE_DIR/summaries/test-repo-${ACTIVE_SUBSET_OTHER}.sub
 
 httpd_clear_log
-# Prime cache for default arch
 $FLATPAK $U remote-ls test-repo  > /dev/null
 
 assert_has_file $FL_CACHE_DIR/summaries/test-repo-${ARCH}-${ACTIVE_SUBSET}.sub
 assert_not_has_file $FL_CACHE_DIR/summaries/test-repo-${OTHER_ARCH}-${ACTIVE_SUBSET_OTHER}.sub
-# We downloaded the full summary (not delta)
 assert_file_has_content httpd-log summaries/${ACTIVE_SUBSET}.gz
 
 httpd_clear_log
@@ -193,10 +184,8 @@ $FLATPAK $U remote-ls test-repo --arch=$OTHER_ARCH  > /dev/null
 
 assert_has_file $FL_CACHE_DIR/summaries/test-repo-${ARCH}-${ACTIVE_SUBSET}.sub
 assert_has_file $FL_CACHE_DIR/summaries/test-repo-${OTHER_ARCH}-${ACTIVE_SUBSET_OTHER}.sub
-# We downloaded the full summary (not delta)
 assert_file_has_content httpd-log summaries/${ACTIVE_SUBSET_OTHER}.gz
 
-# Modify the ARCH subset
 $FLATPAK build-commit-from ${GPGARGS} --src-ref=app/org.app.App1/$ARCH/master repos/test app/org.app.App1.NEW/$ARCH/master >&2
 
 OLD_ACTIVE_SUBSET=$ACTIVE_SUBSET
@@ -207,18 +196,16 @@ ACTIVE_SUBSET_OTHER=$(active_subset_for_arch repos/test $OTHER_ARCH)
 assert_not_streq "$OLD_ACTIVE_SUBSET" "$ACTIVE_SUBSET"
 assert_streq "$OLD_ACTIVE_SUBSET_OTHER" "$ACTIVE_SUBSET_OTHER"
 
-sleep 1 # Ensure mtime differs for cached summary files (so they are removed)
+sleep 1
 httpd_clear_log
 $FLATPAK $U remote-ls test-repo > /dev/null
 
 assert_has_file $FL_CACHE_DIR/summaries/test-repo-${ARCH}-${ACTIVE_SUBSET}.sub
 assert_not_has_file $FL_CACHE_DIR/summaries/test-repo-${ARCH}-${OLD_ACTIVE_SUBSET}.sub
-assert_has_file $FL_CACHE_DIR/summaries/test-repo-${OTHER_ARCH}-${ACTIVE_SUBSET_OTHER}.sub # This is the same as before
-# We should have uses the delta
+assert_has_file $FL_CACHE_DIR/summaries/test-repo-${OTHER_ARCH}-${ACTIVE_SUBSET_OTHER}.sub
 assert_not_file_has_content httpd-log summaries/${ACTIVE_SUBSET}.gz
 assert_file_has_content httpd-log summaries/${OLD_ACTIVE_SUBSET}-${ACTIVE_SUBSET}.delta
 
-# Modify the ARCH *and* OTHER_ARCH subset
 $FLATPAK build-commit-from ${GPGARGS} --src-ref=app/org.app.App1/$ARCH/master repos/test app/org.app.App1.NEW2/$ARCH/master >&2
 $FLATPAK build-commit-from ${GPGARGS} --src-ref=app/org.app.App1/$OTHER_ARCH/master repos/test app/org.app.App1.NEW2/$OTHER_ARCH/master >&2
 
@@ -234,31 +221,27 @@ ACTIVE_SUBSET_OTHER=$(active_subset_for_arch repos/test $OTHER_ARCH)
 assert_not_streq "$OLD_ACTIVE_SUBSET" "$ACTIVE_SUBSET"
 assert_not_streq "$OLD_ACTIVE_SUBSET_OTHER" "$ACTIVE_SUBSET_OTHER"
 
-sleep 1 # Ensure mtime differs for cached summary files (so they are removed)
+sleep 1
 httpd_clear_log
-$FLATPAK $U remote-ls test-repo > /dev/null # Only update for $ARCH
+$FLATPAK $U remote-ls test-repo > /dev/null
 
 assert_has_file $FL_CACHE_DIR/summaries/test-repo-${ARCH}-${ACTIVE_SUBSET}.sub
 assert_not_has_file $FL_CACHE_DIR/summaries/test-repo-${ARCH}-${OLD_ACTIVE_SUBSET}.sub
-# We didn't get OTHER_ARCH summary
 assert_not_has_file $FL_CACHE_DIR/summaries/test-repo-${OTHER_ARCH}-${ACTIVE_SUBSET_OTHER}.sub
 assert_has_file $FL_CACHE_DIR/summaries/test-repo-${OTHER_ARCH}-${OLD_ACTIVE_SUBSET_OTHER}.sub
-# We should have used the delta
 assert_not_file_has_content httpd-log summaries/${ACTIVE_SUBSET}.gz
 assert_file_has_content httpd-log summaries/${OLD_ACTIVE_SUBSET}-${ACTIVE_SUBSET}.delta
 
-sleep 1 # Ensure mtime differs for cached summary files (so they are removed)
+sleep 1
 httpd_clear_log
-$FLATPAK $U remote-ls --arch=* test-repo > /dev/null # update for all arches
+$FLATPAK $U remote-ls --arch=* test-repo > /dev/null
 
 assert_has_file $FL_CACHE_DIR/summaries/test-repo-${ARCH}-${ACTIVE_SUBSET}.sub
 assert_not_has_file $FL_CACHE_DIR/summaries/test-repo-${ARCH}-${OLD_ACTIVE_SUBSET}.sub
 assert_has_file $FL_CACHE_DIR/summaries/test-repo-${OTHER_ARCH}-${ACTIVE_SUBSET_OTHER}.sub
 assert_not_has_file $FL_CACHE_DIR/summaries/test-repo-${OTHER_ARCH}-${OLD_ACTIVE_SUBSET_OTHER}.sub
-# We should have used the delta
 assert_not_file_has_content httpd-log summaries/${ACTIVE_SUBSET_OTHER}.gz
 assert_file_has_content httpd-log summaries/${OLD_ACTIVE_SUBSET_OTHER}-${ACTIVE_SUBSET_OTHER}.delta
-# We should have used the $ARCH one from the cache
 assert_not_file_has_content httpd-log summaries/${ACTIVE_SUBSET}.gz
 assert_not_file_has_content httpd-log summaries/${OLD_ACTIVE_SUBSET}-${ACTIVE_SUBSET}.delta
 

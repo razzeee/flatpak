@@ -54,15 +54,11 @@ flatpak_gpgme_error_to_gio_error (gpgme_error_t gpg_error,
 {
   GIOErrorEnum errcode;
 
-  /* XXX This list is incomplete.  Add cases as needed. */
-
   switch (gpgme_err_code (gpg_error))
     {
-    /* special case - shouldn't be here */
     case GPG_ERR_NO_ERROR:
       g_return_if_reached ();
 
-    /* special case - abort on out-of-memory */
     case GPG_ERR_ENOMEM:
       g_error ("%s: out of memory",
                gpgme_strsource (gpg_error));
@@ -207,7 +203,7 @@ flatpak_oci_verify_signature (OstreeRepo *repo,
   gpg_error = gpgme_data_new_from_mem (&signed_data_buffer,
                                        g_bytes_get_data (signed_data, NULL),
                                        g_bytes_get_size (signed_data),
-                                       0 /* do not copy */);
+                                       0 );
   if (gpg_error != GPG_ERR_NO_ERROR)
     {
       flatpak_gpgme_error_to_gio_error (gpg_error, error);
@@ -440,7 +436,6 @@ flatpak_oci_signatures_verify (FlatpakOciSignatures *self,
           continue;
         }
 
-      /* checked during demarshaling via mandatory properties */
       g_assert (signature->critical.identity.reference != NULL);
 
       stripped_reference = reference_strip_tag_and_digest (signature->critical.identity.reference);

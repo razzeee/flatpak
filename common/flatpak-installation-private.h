@@ -37,4 +37,4 @@ FlatpakInstallation *flatpak_installation_new_for_dir (FlatpakDir   *dir,
                                                        GCancellable *cancellable,
                                                        GError      **error);
 
-#endif /* __FLATPAK_INSTALLATION_PRIVATE_H__ */
+#endif

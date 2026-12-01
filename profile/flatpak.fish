@@ -1,6 +1,4 @@
 if type -q flatpak
-    # Fast-path: skip spawning `flatpak --installations` when the canonical
-    # user installation's exports/share is already present in $XDG_DATA_DIRS.
     set -x --path XDG_DATA_DIRS $XDG_DATA_DIRS
 
     set -l __flatpak_xdg_data_home $HOME/.local/share

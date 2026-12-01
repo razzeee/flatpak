@@ -123,7 +123,6 @@ export_dir (int           source_parent_fd,
             }
         }
 
-      /* Don't export any hidden files or backups */
       if (g_str_has_prefix (dent->d_name, ".") ||
           g_str_has_suffix (dent->d_name, "~"))
         continue;
@@ -210,7 +209,6 @@ copy_exports (GFile        *source,
   if (!flatpak_mkdir_p (destination, cancellable, error))
     return FALSE;
 
-  /* The fds are closed by this call */
   if (!export_dir (AT_FDCWD, flatpak_file_get_path_cached (source), source_prefix,
                    AT_FDCWD, flatpak_file_get_path_cached (destination),
                    allowed_prefixes, allowed_extensions, require_exact_match,
@@ -231,14 +229,14 @@ collect_exports (GFile          *base,
   g_autoptr(GFile) export = NULL;
   int i;
   const char *paths[] = {
-    "share/applications",                 /* Copy desktop files */
-    "share/mime/packages",                /* Copy MIME Type files */
-    "share/icons",                        /* Icons */
-    "share/dbus-1/services",              /* D-Bus service files */
-    "share/gnome-shell/search-providers", /* Search providers */
-    "share/krunner/dbusplugins",          /* KDE krunner DBus plugins */
-    "share/appdata",                      /* Copy appdata/metainfo files (legacy path) */
-    "share/metainfo",                     /* Copy appdata/metainfo files */
+    "share/applications",
+    "share/mime/packages",
+    "share/icons",
+    "share/dbus-1/services",
+    "share/gnome-shell/search-providers",
+    "share/krunner/dbusplugins",
+    "share/appdata",
+    "share/metainfo",
     NULL,
   };
 
@@ -356,7 +354,6 @@ update_metadata (GFile *base, FlatpakContext *arg_context, gboolean is_runtime, 
           old_runtime_arch = old_runtime_parts[1];
           old_runtime_branch = old_runtime_parts[2];
 
-          /* Use the runtime as fallback if sdk is not specified */
           if (old_sdk_parts == NULL)
             {
               old_sdk_arch = old_runtime_parts[1];
@@ -456,7 +453,6 @@ update_metadata (GFile *base, FlatpakContext *arg_context, gboolean is_runtime, 
             }
         }
 
-      /* Inherit permissions from runtime by default */
       if (!opt_no_inherit_permissions)
         {
           g_autofree char *runtime_pref = NULL;
@@ -470,9 +466,6 @@ update_metadata (GFile *base, FlatpakContext *arg_context, gboolean is_runtime, 
                 runtime_deploy_dir = flatpak_find_deploy_dir_for_ref (runtime_ref, NULL, cancellable, NULL);
             }
 
-          /* This is optional, because some weird uses of flatpak build-finish (like the test suite)
-             may not have the actual runtime installed. Most will though, as otherwise flatpak build
-             will not work. */
           if (runtime_deploy_dir != NULL)
             {
               g_autoptr(GFile) runtime_metadata_file = NULL;
@@ -493,7 +486,6 @@ update_metadata (GFile *base, FlatpakContext *arg_context, gboolean is_runtime, 
               if (!flatpak_context_load_metadata (inherited_context, runtime_metakey, error))
                 goto out;
 
-              /* non-permissions are inherited at runtime, so no need to inherit them */
               flatpak_context_reset_non_permissions (inherited_context);
             }
         }
@@ -721,7 +713,7 @@ flatpak_complete_build_finish (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* DIR */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
       flatpak_complete_context (completion);

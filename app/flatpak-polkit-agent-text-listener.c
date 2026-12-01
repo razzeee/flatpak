@@ -177,7 +177,7 @@ on_completed (PolkitAgentSession *session,
     fprintf (listener->tty, "==== AUTHENTICATION FAILED ====\n");
   if (flatpak_fancy_output ())
     {
-      sleep (1); /* show the message for a bit */
+      sleep (1);
       fprintf (listener->tty, FLATPAK_ANSI_COLOR_RESET FLATPAK_ANSI_ALT_SCREEN_OFF);
     }
   fflush (listener->tty);
@@ -221,7 +221,6 @@ on_request (PolkitAgentSession *session,
       c = getc (listener->tty);
       if (c == '\n')
         {
-          /* ok, done */
           break;
         }
       else if (c == EOF)
@@ -349,7 +348,6 @@ choose_identity (FlatpakPolkitAgentTextListener *listener,
       c = getc (listener->tty);
       if (c == '\n')
         {
-          /* ok, done */
           break;
         }
       else if (c == EOF)
@@ -422,7 +420,6 @@ flatpak_polkit_agent_text_listener_initiate_authentication (PolkitAgentListener 
 
   fprintf (listener->tty, "%s\n", message);
 
-  /* handle multiple identities by asking which one to use */
   if (g_list_length (identities) > 1)
     {
       identity = choose_identity (listener, identities);

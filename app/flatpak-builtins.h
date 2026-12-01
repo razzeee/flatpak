@@ -133,4 +133,4 @@ BUILTINPROTO (preinstall)
 
 G_END_DECLS
 
-#endif /* __FLATPAK_BUILTINS_H__ */
+#endif

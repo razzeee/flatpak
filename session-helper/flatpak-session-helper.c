@@ -116,7 +116,6 @@ child_watch_died (GPid     pid,
                                  signal_variant,
                                  NULL);
 
-  /* This frees the pid_data, so be careful */
   g_hash_table_remove (client_pid_data_hash, GUINT_TO_POINTER (pid_data->pid));
 }
 
@@ -143,7 +142,6 @@ child_setup_func (gpointer user_data)
   sigset_t set;
   int i;
 
-  /* Unblock all signals */
   sigemptyset (&set);
   if (pthread_sigmask (SIG_SETMASK, &set, NULL) == -1)
     {
@@ -151,7 +149,6 @@ child_setup_func (gpointer user_data)
       return;
     }
 
-  /* Reset the handlers for all signals to their defaults. */
   for (i = 1; i < NSIG; i++)
     {
       if (i != SIGSTOP && i != SIGKILL)
@@ -167,7 +164,6 @@ child_setup_func (gpointer user_data)
         }
     }
 
-  /* Second pass in case we needed an in-between fd value to avoid conflicts */
   for (i = 0; i < data->fd_map_len; i++)
     {
       if (fd_map[i].to != fd_map[i].final)
@@ -283,8 +279,6 @@ handle_host_command (FlatpakDevelopment    *object,
       fd_map[i].from = from_fd;
       fd_map[i].final = fd_map[i].to;
 
-      /* If stdin/out/err is a tty we try to set it as the controlling
-         tty for the app, this way we can use this to run in a terminal. */
       if ((fd == 0 || fd == 1 || fd == 2) &&
           !child_setup_data.set_tty &&
           isatty (from_fd))
@@ -297,20 +291,11 @@ handle_host_command (FlatpakDevelopment    *object,
       max_fd = MAX (max_fd, fd_map[i].from);
     }
 
-  /* We make a second pass over the fds to find if any "to" fd index
-     overlaps an already in use fd (i.e. one in the "from" category
-     that are allocated randomly). If a fd overlaps "to" fd then its
-     a caller issue and not our fault, so we ignore that. */
   for (i = 0; i < n_fds; i++)
     {
       int to_fd = fd_map[i].to;
       gboolean conflict = FALSE;
 
-      /* At this point we're fine with using "from" values for this
-         value (because we handle to==from in the code), or values
-         that are before "i" in the fd_map (because those will be
-         closed at this point when dup:ing). However, we can't
-         reuse a fd that is in "from" for j > i. */
       for (j = i + 1; j < n_fds; j++)
         {
           int from_fd = fd_map[j].from;
@@ -595,24 +580,18 @@ update_real_monitor (MonitorData *data)
       return;
     }
 
-  /* source path matches real path, second monitor is not required, but an old
-   * one may still exist. set to NULL and compare to what we have. */
   if (!g_strcmp0 (data->source, real))
     {
       free (real);
       real = NULL;
     }
 
-  /* no more work needed if the monitor we have matches the additional monitor
-     we need (including NULL == NULL) */
   if (!g_strcmp0 (data->real, real))
     {
       free (real);
       return;
     }
 
-  /* otherwise we're not monitoring the right thing and need to remove
-     any old monitor and make a new one if needed */
   free (data->real);
   data->real = real;
 
@@ -703,7 +682,6 @@ message_handler (const gchar   *log_domain,
                  const gchar   *message,
                  gpointer       user_data)
 {
-  /* Make this look like normal console output */
   if (log_level & (G_LOG_LEVEL_DEBUG | G_LOG_LEVEL_INFO))
     g_printerr ("F: %s\n", message);
   else

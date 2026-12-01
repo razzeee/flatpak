@@ -86,4 +86,4 @@ void flatpak_progress_done (FlatpakProgress *self);
 void flatpak_progress_init_main_context (FlatpakProgress *maybe_progress,
                                          FlatpakMainContext *context);
 
-#endif  /* FLATPAK_PROGRESS_H */
+#endif

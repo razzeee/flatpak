@@ -18,9 +18,9 @@ static void
 test_fancy_output (void)
 {
   if (!isatty (STDOUT_FILENO))
-    g_assert_false (flatpak_fancy_output ()); // no tty
+    g_assert_false (flatpak_fancy_output ());
   else
-    g_assert_true (flatpak_fancy_output ()); // a tty
+    g_assert_true (flatpak_fancy_output ());
   flatpak_enable_fancy_output ();
   g_assert_true (flatpak_fancy_output ());
   flatpak_disable_fancy_output ();
@@ -94,7 +94,6 @@ test_yes_no_prompt (void)
   g_print_buffer = g_string_new ("");
   print_func = g_set_print_handler (my_print_func);
 
-  /* not a tty, so flatpak_yes_no_prompt will auto-answer 'n' */
   ret = flatpak_yes_no_prompt (TRUE, "Prompt %d ?", 1);
   g_assert_false (ret);
   g_assert_cmpstr (g_print_buffer->str, ==, "Prompt 1 ? [Y/n]: n\n");
@@ -119,7 +118,6 @@ test_number_prompt (void)
   g_print_buffer = g_string_new ("");
   print_func = g_set_print_handler (my_print_func);
 
-  /* not a tty, so flatpak_number_prompt will auto-answer '0' */
   ret = flatpak_number_prompt (TRUE, 0, 8, "Prompt %d ?", 1);
   g_assert_false (ret);
   g_assert_cmpstr (g_print_buffer->str, ==, "Prompt 1 ? [0-8]: 0\n");
@@ -391,7 +389,6 @@ test_table_decimal (void)
   flatpak_table_printer_add_column (printer, "text2");
   flatpak_table_printer_finish_row (printer);
 
-  /* A cell with no decimal point must get the same width as the others */
   flatpak_table_printer_add_decimal_column (printer, "512 bytes");
   flatpak_table_printer_add_column (printer, "text3");
   flatpak_table_printer_finish_row (printer);
@@ -412,9 +409,6 @@ test_table_decimal (void)
 
   flatpak_table_printer_free (printer);
 
-  /* The decimal point splits the column, so it can need more room
-   * than the widest cell on its own
-   */
   printer = flatpak_table_printer_new ();
 
   flatpak_table_printer_set_column_title (printer, 0, "Size");
@@ -628,7 +622,7 @@ test_parse_datetime (void)
   ret = parse_datetime (&ts, "NOW", NULL);
   g_assert_true (ret);
 
-  g_assert_true (ts.tv_sec == now.tv_sec); // close enough
+  g_assert_true (ts.tv_sec == now.tv_sec);
 
   ret = parse_datetime (&ts, "2018-10-29 00:19:07 +0000", NULL);
   g_assert_true (ret);

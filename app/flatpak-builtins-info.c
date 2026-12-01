@@ -70,7 +70,6 @@ static GOptionEntry options[] = {
   { NULL }
 };
 
-/* Print space unless this is the first item */
 static void
 maybe_print_space (gboolean *first)
 {
@@ -548,7 +547,7 @@ flatpak_complete_info (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* NAME */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
 
@@ -564,7 +563,7 @@ flatpak_complete_info (FlatpakCompletion *completion)
         }
       break;
 
-    case 2: /* BRANCH */
+    case 2:
       for (i = 0; i < dirs->len; i++)
         {
           FlatpakDir *dir = g_ptr_array_index (dirs, i);

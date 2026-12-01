@@ -94,7 +94,6 @@ reset_overrides
 ${FLATPAK} override --user --env=FOO=BAR org.test.Hello
 ${FLATPAK} override --user --env=BAR= org.test.Hello
 ${FLATPAK} override --user --unset-env=CLEARME org.test.Hello
-# --env-fd with terminating \0 (strictly as documented).
 printf '%s\0' "SECRET_TOKEN=3047225e-5e38-4357-b21c-eac83b7e8ea6" > env.3
 # --env-fd without terminating \0 (which we also accept).
 # TMPDIR and TZDIR are filtered out by ld.so for setuid processes,
@@ -159,7 +158,6 @@ else
       org.test.Hello \
       -c 'echo "FOO=$FOO"; echo "BAR=${BAR-unset}"; echo "SECRET_TOKEN=$SECRET_TOKEN"; echo "TMPDIR=$TMPDIR"; echo "TZDIR=$TZDIR"; echo "CLEARME=${CLEARME-unset}"' \
       3<env.3 4<env.4 > out
-  # The versions from `flatpak run` overrule `flatpak override`
   assert_file_has_content out '^FOO=BAR$'
   assert_file_has_content out '^BAR=$'
   assert_file_has_content out '^SECRET_TOKEN=3047225e-5e38-4357-b21c-eac83b7e8ea6$'
@@ -167,12 +165,8 @@ else
   assert_file_has_content out '^TMPDIR=/nonexistent/tmp$'
   assert_file_has_content out '^CLEARME=unset$'
   ${FLATPAK} run --command=cat org.test.Hello -- /proc/1/cmdline > out
-  # The secret doesn't end up in bubblewrap's cmdline where other users
-  # could see it
   assert_not_file_has_content out 3047225e-5e38-4357-b21c-eac83b7e8ea6
 
-  # libpreload.so will abort() if it gets loaded into the `flatpak run`
-  # or `bwrap` processes, so if this succeeds, everything's OK
   ${FLATPAK} run --command=bash \
       --filesystem="${test_tmpdir}" \
       --env=LD_PRELOAD="${test_tmpdir}/libpreload.so" \
@@ -220,7 +214,6 @@ assert_semicolon_list_contains "$filesystems" "!host:reset"
 assert_not_semicolon_list_contains "$filesystems" "host-reset"
 assert_not_semicolon_list_contains "$filesystems" "!host-reset"
 
-# !host-reset is the same as !host:reset, and serializes as !host:reset
 ${FLATPAK} override --user --nofilesystem=host-reset org.test.Hello
 ${FLATPAK} override --user --show org.test.Hello > override
 filesystems="$(sed -ne 's/^filesystems=//p' override)"
@@ -231,25 +224,21 @@ assert_semicolon_list_contains "$filesystems" "!host:reset"
 assert_not_semicolon_list_contains "$filesystems" "host-reset"
 assert_not_semicolon_list_contains "$filesystems" "!host-reset"
 
-# --filesystem=...:reset => error
 e=0
 ${FLATPAK} override --user --filesystem=host:reset org.test.Hello 2>log || e=$?
 assert_file_has_content log "Filesystem suffix \"reset\" only applies to --nofilesystem"
 assert_not_streq "$e" 0
 
-# --filesystem=host-reset => error
 e=0
 ${FLATPAK} override --user --filesystem=host-reset org.test.Hello 2>log || e=$?
 assert_file_has_content log "Filesystem token \"host-reset\" is only applicable for --nofilesystem"
 assert_not_streq "$e" 0
 
-# --filesystem=host-reset:suffix => error
 e=0
 ${FLATPAK} override --user --nofilesystem=host-reset:suffix org.test.Hello 2>log || e=$?
 assert_file_has_content log "Filesystem token \"host-reset\" cannot be used with a suffix"
 assert_not_streq "$e" 0
 
-# --nofilesystem=/foo:reset => error
 e=0
 ${FLATPAK} override --user --nofilesystem=/foo:reset org.test.Hello 2>log || e=$?
 assert_file_has_content log "Filesystem suffix \"reset\" can only be applied to --nofilesystem=host"
@@ -407,13 +396,8 @@ if ! skip_one_without_bwrap "runtime override --nofilesystem=home"; then
     echo overwritten > "$TEST_DATA_DIR/dir1/example" || true
     echo overwritten > "$TEST_DATA_DIR/dir2/example" || true
   '
-  # --nofilesystem=home does not cancel a more narrowly-scoped permission
-  # such as --filesystem=~/dir
   assert_file_has_content "$HOME/dir/example" overwritten
-  # --nofilesystem=home cancels the --filesystem=home at a lower precedence,
-  # so $HOME/example was not shared
   assert_file_has_content "$HOME/example" hello
-  # --nofilesystem=home does not affect access to files outside $HOME
   assert_file_has_content "$TEST_DATA_DIR/dir1/example" overwritten
   assert_file_has_content "$TEST_DATA_DIR/dir2/example" hello
 
@@ -447,12 +431,8 @@ if ! skip_one_without_bwrap "runtime override --nofilesystem=host"; then
     echo overwritten > "$TEST_DATA_DIR/dir1/example" || true
     echo overwritten > "$TEST_DATA_DIR/dir2/example" || true
   '
-  # --nofilesystem=host does not cancel a more narrowly-scoped permission
-  # such as --filesystem=~/dir
   assert_file_has_content "$HOME/dir/example" overwritten
   assert_file_has_content "$TEST_DATA_DIR/dir1/example" overwritten
-  # --nofilesystem=host cancels the --filesystem=host at a lower precedence,
-  # so $HOME/example was not shared
   assert_file_has_content "$HOME/example" hello
   assert_file_has_content "$TEST_DATA_DIR/dir2/example" hello
 
@@ -486,8 +466,6 @@ if ! skip_one_without_bwrap "runtime override --nofilesystem=host:reset"; then
     echo overwritten > "$TEST_DATA_DIR/dir1/example" || true
     echo overwritten > "$TEST_DATA_DIR/dir2/example" || true
   '
-  # --nofilesystem=host:reset cancels all --filesystem permissions from
-  # lower-precedence layers
   assert_file_has_content "$HOME/dir/example" hello
   assert_file_has_content "$TEST_DATA_DIR/dir1/example" hello
   assert_file_has_content "$HOME/example" hello

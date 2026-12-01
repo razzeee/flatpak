@@ -360,4 +360,4 @@ gboolean            flatpak_transaction_is_empty (FlatpakTransaction *self);
 
 G_END_DECLS
 
-#endif /* __FLATPAK_TRANSACTION_H__ */
+#endif

@@ -144,7 +144,7 @@ flatpak_complete_document_info (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* FILE */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
 

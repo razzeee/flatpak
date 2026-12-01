@@ -49,7 +49,7 @@ static char *opt_runtime_repo;
 static gboolean opt_runtime = FALSE;
 static char **opt_gpg_file;
 static gboolean opt_oci = FALSE;
-static gboolean opt_oci_use_labels = TRUE; // Unused now
+static gboolean opt_oci_use_labels = TRUE;
 static char *opt_oci_layer_compress;
 static char **opt_gpg_key_ids;
 static char *opt_gpg_homedir;
@@ -65,7 +65,6 @@ static GOptionEntry options[] = {
   { "gpg-homedir", 0, 0, G_OPTION_ARG_STRING, &opt_gpg_homedir, N_("GPG Homedir to use when looking for keyrings"), N_("HOMEDIR") },
   { "from-commit", 0, 0, G_OPTION_ARG_STRING, &opt_from_commit, N_("OSTree commit to create a delta bundle from"), N_("COMMIT") },
   { "oci", 0, 0, G_OPTION_ARG_NONE, &opt_oci, N_("Export oci image instead of flatpak bundle"), NULL },
-  // This is not used anymore as it is the default, but accept it if old code uses it
   { "oci-use-labels", 0, G_OPTION_FLAG_HIDDEN, G_OPTION_ARG_NONE, &opt_oci_use_labels, NULL, NULL },
   { "oci-layer-compress", 0, 0, G_OPTION_ARG_STRING, &opt_oci_layer_compress, N_("How to compress OCI image layers (default: gzip)"), "gzip|zstd" },
   { NULL }
@@ -103,11 +102,9 @@ read_gpg_data (GCancellable *cancellable,
             return NULL;
         }
 
-      /* Takes ownership. */
       g_ptr_array_add (streams, input_stream);
     }
 
-  /* Chain together all the --keyring options as one long stream. */
   source_stream = (GInputStream *) flatpak_chain_input_stream_new (streams);
 
   return flatpak_read_stream (source_stream, FALSE, error);
@@ -664,8 +661,6 @@ flatpak_builtin_build_bundle (int argc, char **argv, GCancellable *cancellable, 
       return FALSE;
     }
 
-  /* We can't use flatpak_repo_resolve_rev() here because it takes a NULL
-   * remote name to mean the ref is local. */
   if (_repo_resolve_rev (repo, name, &commit_checksum, NULL, NULL))
     full_branch = g_strdup (name);
   else
@@ -731,14 +726,14 @@ flatpak_complete_build_bundle (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* LOCATION */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
 
       flatpak_complete_dir (completion);
       break;
 
-    case 2: /* FILENAME */
+    case 2:
       flatpak_complete_file (completion, "__FLATPAK_BUNDLE_FILE");
       break;
     }

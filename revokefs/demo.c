@@ -39,7 +39,6 @@ main (int argc, char *argv[])
      NULL
     };
 
-  /* Don't inherit fuse socket in backend */
   fcntl (sockets[1], F_SETFD, FD_CLOEXEC);
   if (!g_spawn_async (NULL,
                       (char **) backend_argv,
@@ -51,7 +50,7 @@ main (int argc, char *argv[])
       g_printerr ("Failed to launch backend: %s", error->message);
       exit (EXIT_FAILURE);
     }
-  close (sockets[0]); /* Close backend side now so it doesn't get into the fuse child */
+  close (sockets[0]);
 
   const char * const fuse_argv[] =
     {

@@ -69,4 +69,4 @@ FLATPAK_EXTERN gboolean     flatpak_instance_is_running (FlatpakInstance *self);
 
 G_END_DECLS
 
-#endif /* __FLATPAK_INSTANCE_H__ */
+#endif

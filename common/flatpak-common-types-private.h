@@ -60,4 +60,4 @@ typedef struct FlatpakOciRegistry     FlatpakOciRegistry;
 typedef struct _FlatpakOciManifest    FlatpakOciManifest;
 typedef struct _FlatpakOciImage       FlatpakOciImage;
 
-#endif /* __FLATPAK_COMMON_TYPES_H__ */
+#endif

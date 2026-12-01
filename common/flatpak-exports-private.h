@@ -24,7 +24,6 @@
 #include "libglnx.h"
 #include "flatpak-bwrap-private.h"
 
-/* In numerical order of more privs */
 typedef enum {
   FLATPAK_FILESYSTEM_MODE_NONE         = 0,
   FLATPAK_FILESYSTEM_MODE_READ_ONLY    = 1,
@@ -86,4 +85,4 @@ void flatpak_exports_set_test_flags (FlatpakExports *exports,
 
 extern const char * const *flatpak_abs_usrmerged_dirs;
 
-#endif /* __FLATPAK_EXPORTS_H__ */
+#endif

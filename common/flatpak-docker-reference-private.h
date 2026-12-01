@@ -17,4 +17,4 @@ void flatpak_docker_reference_free (FlatpakDockerReference *reference);
 
 G_DEFINE_AUTOPTR_CLEANUP_FUNC(FlatpakDockerReference, flatpak_docker_reference_free);
 
-#endif /* __FLATPAK_DOCKER_REFERENCE_H__ */
+#endif

@@ -74,22 +74,18 @@ struct _FlatpakProgress
 {
   GObject parent;
 
-  /* Callback */
   FlatpakProgressCallback callback;
   gpointer                user_data;
 
   char                   *status;
 
-  /* Extra data information */
-
   guint64 start_time_extra_data;
   guint64 outstanding_extra_data;
   guint64 total_extra_data;
   guint64 transferred_extra_data_bytes;
-  guint64 total_extra_data_bytes;    /* the sum of all extra data file sizes (in bytes) */
+  guint64 total_extra_data_bytes;
   guint64 extra_data_previous_dl;
 
-  /* OCI pull information */
   char   *ostree_status;    /* only sent by OSTree when the pull ends (with or without an error) */
   guint64 start_time;
   guint64 bytes_transferred;    /* every and all transferred data (in bytes) */
@@ -110,7 +106,6 @@ struct _FlatpakProgress
   guint   total_delta_fallbacks;
   guint   total_delta_superblocks;
 
-  /* Self-progress-reporting fields, not from OSTree */
   guint   progress;
   guint64 last_total;
   guint64 bytes_total;
@@ -118,8 +113,7 @@ struct _FlatpakProgress
 
   guint32 update_interval;
 
-  /* Flags */
-  guint downloading_extra_data : 1;   /* whether extra-data files are being downloaded or not */
+  guint downloading_extra_data : 1;
   guint caught_error           : 1;
   guint estimating             : 1;
   guint last_was_metadata      : 1;
@@ -232,16 +226,11 @@ update_status_progress_and_estimating (FlatpakProgress *self)
       if (self->outstanding_metadata_fetches > 0)
         self->last_was_metadata = TRUE;
 
-      /* At this point we don't really know how much data there is, so we have to make a guess.
-       * Since its really hard to figure out early how much data there is we report 1% until
-       * all objects are scanned. */
-
       estimating = TRUE;
 
       g_string_append_printf (buf, _("Downloading metadata: %u/(estimating) %s"),
                               self->fetched, formatted_bytes_total_transferred);
 
-      /* Go up to 5% until the metadata is all fetched */
       new_progress = 0;
       if (self->requested > 0)
         new_progress = self->fetched * 5 / self->requested;
@@ -252,13 +241,6 @@ update_status_progress_and_estimating (FlatpakProgress *self)
         {
           g_autofree gchar *formatted_bytes_total = NULL;
 
-          /* We're only using deltas, so we can ignore regular objects
-           * and get perfect sizes.
-           *
-           * fetched_delta_part_size is the total size of all the
-           * delta parts and fallback objects that were already
-           * available at the start and need not be downloaded.
-           */
           /* Clamp to avoid unsigned underflow if fetched exceeds total */
           total = self->total_delta_part_size + self->total_extra_data_bytes -
             MIN (self->fetched_delta_part_size, self->total_delta_part_size);
@@ -271,11 +253,6 @@ update_status_progress_and_estimating (FlatpakProgress *self)
         }
       else
         {
-          /* Non-deltas, so we can't know anything other than object
-             counts, except the additional extra data which we know
-             the byte size of. To be able to compare them with the
-             extra data we use the average object size to estimate a
-             total size. */
           double average_object_size = 1;
           if (self->fetched > 0)
             average_object_size = self->bytes_transferred / (double) self->fetched;
@@ -294,7 +271,6 @@ update_status_progress_and_estimating (FlatpakProgress *self)
                                     self->fetched, self->requested, formatted_bytes_total_transferred);
         }
 
-      /* The download progress goes up to 97% */
       if (total > 0)
         {
           new_progress = 5 + ((total_transferred / (gdouble) total) * 92);
@@ -304,11 +280,10 @@ update_status_progress_and_estimating (FlatpakProgress *self)
           new_progress = 97;
         }
 
-      /* And the writing of the objects adds 3% to the progress */
       new_progress += get_write_progress (self->outstanding_writes);
     }
 
-  if (elapsed_time > 0) // Ignore first second
+  if (elapsed_time > 0)
     {
       g_autofree gchar *formatted_bytes_sec = NULL;
       self->bytes_per_second = total_transferred / elapsed_time;
@@ -454,7 +429,7 @@ flatpak_progress_update_oci_pull (FlatpakProgress *self,
   if (self == NULL)
     return;
 
-  self->requested = n_layers; /* Need to set this to trigger start of progress reporting, see update_status_progress_and_estimating() */
+  self->requested = n_layers;
   self->outstanding_fetches = n_layers - pulled_layers;
   self->fetched_delta_parts = pulled_layers;
   self->total_delta_parts = n_layers;
@@ -568,7 +543,6 @@ copy_ostree_progress_state (OstreeAsyncProgress *ostree_progress,
                              "downloading-extra-data", "u", &downloading_extra_data,
                              "caught-error", "b", &caught_error,
                              NULL);
-  /* Bitfield members */
   self->downloading_extra_data = downloading_extra_data;
   self->caught_error = caught_error;
 

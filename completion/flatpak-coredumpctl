@@ -1,8 +1,5 @@
 # shellcheck shell=bash
-# Check for bash
 [ -z "$BASH_VERSION" ] && return
-
-####################################################################################################
 
 __flatpak_coredumpctl() {
     local cur prev words cword
@@ -23,7 +20,6 @@ __flatpak_coredumpctl() {
                              _UDEV_{SYSNAME,DEVNODE,DEVLINK}
                              __CURSOR __{REALTIME,MONOTONIC}_TIMESTAMP)
 
-    # subcommand completion
     if [[ $cword -eq 1 ]]; then
         readarray -t COMPREPLY < <(compgen -W "${subcommands}" -- "$cur")
         return
@@ -31,10 +27,8 @@ __flatpak_coredumpctl() {
 
     local subcommand="${words[1]}"
 
-    # coredumpctl matches completion
     local -a journal_field_vals
     if [[ ${words[cword]} == ?*= ]]; then
-        # just skip these completions if coredumpctl is missing
         if ! command -v coredumpctl >/dev/null 2>&1; then
             return
         fi
@@ -43,7 +37,6 @@ __flatpak_coredumpctl() {
         return
     fi
 
-    # debug subcommand
     if [[ $subcommand == "debug" ]]; then
         case "$prev" in
             -b|--build-directory)
@@ -69,8 +62,6 @@ __flatpak_coredumpctl() {
                 return
                 ;;
             *)
-                # slightly hacky way of reusing flatpak's own
-                # completion helper to complete the app ids
                 local -a RES
                 readarray -t RES < <(flatpak complete "flatpak run $cur" "$COMP_POINT" "$cur")
                 COMPREPLY=()
@@ -84,7 +75,6 @@ __flatpak_coredumpctl() {
         esac
     fi
 
-    # list subcommand
     if [[ $subcommand == "list" ]]; then
         case "$cur" in
             -*)
@@ -103,7 +93,5 @@ __flatpak_coredumpctl() {
         esac
     fi
 }
-
-####################################################################################################
 
 complete -F __flatpak_coredumpctl flatpak-coredumpctl

@@ -42,4 +42,4 @@
 
 #undef __FLATPAK_H_INSIDE__
 
-#endif /* __FLATPAK_H__ */
+#endif

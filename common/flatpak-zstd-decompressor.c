@@ -115,7 +115,6 @@ flatpak_zstd_decompressor_convert (GConverter *converter,
 
   if (input.pos == 0 && output.pos == 0)
     {
-      /* Did nothing, need more input? */
       if (flags & G_CONVERTER_INPUT_AT_END)
         g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_INVALID_DATA, "Zstd failed");
       else

@@ -69,7 +69,6 @@ setup (Fixture *f,
   g_assert_nonnull (f->conn);
 }
 
-/* Don't corrupt TAP output if portal outputs on stdout */
 static void
 launcher_stdout_to_our_stderr (GSubprocessLauncher *launcher)
 {
@@ -146,13 +145,11 @@ fixture_wait_for_name_to_be_owned (Fixture *f,
                                           &name_owner,
                                           name_owner_watch_removed_cb);
 
-  /* Wait for name to become owned */
   while (name_owner == NULL || name_owner[0] == '\0')
     g_main_context_iteration (NULL, TRUE);
 
   g_bus_unwatch_name (watch);
 
-  /* Wait for watch to be cleaned up */
   while (name_owner != NULL)
     g_main_context_iteration (NULL, TRUE);
 }
@@ -191,8 +188,6 @@ test_help (Fixture *f,
   g_autofree gchar *stderr_buf;
   g_autoptr(GError) error = NULL;
 
-  /* Don't use fixture_make_launcher() here because we want to
-   * capture stdout */
   launcher = g_subprocess_launcher_new (G_SUBPROCESS_FLAGS_STDOUT_PIPE |
                                         G_SUBPROCESS_FLAGS_STDERR_PIPE);
   g_subprocess_launcher_setenv (launcher,
@@ -246,7 +241,6 @@ test_basic (Fixture *f,
 
   fixture_start_portal (f);
 
-  /* We can't easily tell whether EXPOSE_PIDS ought to be set or not */
   g_assert_cmpuint ((portal_flatpak_get_supports (f->proxy) &
                      (~FLATPAK_SPAWN_SUPPORT_FLAGS_EXPOSE_PIDS)), ==, 0);
   g_assert_cmpuint (portal_flatpak_get_version (f->proxy), ==, 8);
@@ -256,13 +250,13 @@ test_basic (Fixture *f,
                                  &times_exited);
 
   ok = portal_flatpak_call_spawn_sync (f->proxy,
-                                       "/",           /* cwd */
-                                       argv,          /* argv */
+                                       "/",
+                                       argv,
                                        g_variant_new ("a{uh}", NULL),
                                        g_variant_new ("a{ss}", NULL),
                                        FLATPAK_SPAWN_FLAGS_NONE,
                                        g_variant_new ("a{sv}", NULL),
-                                       NULL,          /* fd list */
+                                       NULL,
                                        &pid,
                                        &fds_out,
                                        NULL,
@@ -347,8 +341,8 @@ test_fd_passing (Fixture *f,
         }
 
       ok = portal_flatpak_call_spawn_sync (f->proxy,
-                                           "/",           /* cwd */
-                                           argv,          /* argv */
+                                           "/",
+                                           argv,
                                            g_variant_builder_end (&fd_map_builder),
                                            g_variant_builder_end (&env_builder),
                                            FLATPAK_SPAWN_FLAGS_NONE,
@@ -362,14 +356,12 @@ test_fd_passing (Fixture *f,
       g_assert_true (ok);
       g_assert_cmpuint (pid, >, 1);
 
-      /* Wait for this one to exit */
       while (times_exited == 0)
         g_main_context_iteration (NULL, TRUE);
 
       if (fds_out != NULL)
         g_assert_cmpint (g_unix_fd_list_get_length (fds_out), ==, 0);
 
-      /* stdout from the portal should have ended up in temp file [1] */
       g_assert_no_errno (lseek (tempfile_fds[1], 0, SEEK_SET));
       output = glnx_fd_readall_utf8 (tempfile_fds[1], NULL, NULL, &error);
       g_assert_no_error (error);
@@ -450,8 +442,8 @@ test_fd_handle_duplicate (Fixture *f,
   g_variant_builder_add (&fd_map_builder, "{uh}", 1, handle);
   g_variant_builder_add (&fd_map_builder, "{uh}", 2, handle);
   ok = portal_flatpak_call_spawn_sync (f->proxy,
-                                       "/",           /* cwd */
-                                       argv,          /* argv */
+                                       "/",
+                                       argv,
                                        g_variant_builder_end (&fd_map_builder),
                                        g_variant_new ("a{ss}", NULL),
                                        FLATPAK_SPAWN_FLAGS_NONE,
@@ -476,8 +468,8 @@ test_fd_handle_duplicate (Fixture *f,
                          "sandbox-expose-fd",
                          g_variant_new_parsed ("[%h]", handle));
   ok = portal_flatpak_call_spawn_sync (f->proxy,
-                                       "/",           /* cwd */
-                                       argv,          /* argv */
+                                       "/",
+                                       argv,
                                        g_variant_new ("a{uh}", NULL),
                                        g_variant_new ("a{ss}", NULL),
                                        FLATPAK_SPAWN_FLAGS_NONE,
@@ -502,8 +494,8 @@ test_fd_handle_duplicate (Fixture *f,
                          "sandbox-expose-fd-ro",
                          g_variant_new_parsed ("[%h]", handle));
   ok = portal_flatpak_call_spawn_sync (f->proxy,
-                                       "/",           /* cwd */
-                                       argv,          /* argv */
+                                       "/",
+                                       argv,
                                        g_variant_new ("a{uh}", NULL),
                                        g_variant_new ("a{ss}", NULL),
                                        FLATPAK_SPAWN_FLAGS_NONE,
@@ -596,8 +588,6 @@ test_spawn_env (Fixture *f,
 
   fixture_start_portal (f);
 
-  /* The mock run-environ (FOO=bar) should be in the spawned process
-   * environment, not injected into the sandbox via --env-fd */
   output = spawn_and_capture_output (f, FLATPAK_SPAWN_FLAGS_NONE,
                                      g_variant_new ("a{ss}", NULL));
   g_test_message ("Output (default): %s", output);
@@ -606,8 +596,6 @@ test_spawn_env (Fixture *f,
   g_assert_null (strstr (output, "--clear-env"));
   g_clear_pointer (&output, g_free);
 
-  /* With CLEAR_ENV, --clear-env should be passed to flatpak run, but
-   * the run-environ should still be in the spawned process environment */
   output = spawn_and_capture_output (f, FLATPAK_SPAWN_FLAGS_CLEAR_ENV,
                                      g_variant_new ("a{ss}", NULL));
   g_test_message ("Output (clear-env): %s", output);
@@ -616,8 +604,6 @@ test_spawn_env (Fixture *f,
   g_assert_nonnull (strstr (output, "--clear-env"));
   g_clear_pointer (&output, g_free);
 
-  /* Env vars passed explicitly via D-Bus arg_envs should end up in
-   * --env-fd (sandbox payload), not in the process environment */
   {
     g_auto(GVariantBuilder) env_builder = {};
 
@@ -665,7 +651,6 @@ test_replace (Fixture *f,
   g_assert_no_error (error);
   g_assert_nonnull (f->portal);
 
-  /* f->portal replaces gets_replaced, which exits 0 */
   g_subprocess_wait_check (gets_replaced, NULL, &error);
   g_assert_no_error (error);
 

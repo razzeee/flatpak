@@ -115,8 +115,6 @@ ot_dfd_iter_init_allow_noent (int dfd,
   return TRUE;
 }
 
-/* Object name helpers */
-
 static guint
 _ostree_object_name_hash (gconstpointer a)
 {
@@ -282,7 +280,6 @@ remove_extra_commitmeta (OstreeRepo       *repo,
 
   get_extra_commitmeta_path (commit, loose_path_buf, sizeof (loose_path_buf));
 
-  /* Ignore errors */
   (void) unlinkat (ostree_repo_get_dfd (repo), loose_path_buf, 0);
 
   return TRUE;
@@ -406,9 +403,9 @@ flatpak_ostree_object_name_equal (gconstpointer a,
 
 #define BAG_CHUNK_SIZE 1985 /* nr of objects per chunk in bag, makes chunk fit in 64k with some spare for overhead */
 typedef struct {
-  FlatpakOstreeObjectName *current_chunk; /* Null if non started */
-  gsize current_chunk_used; /* number of used objects in current chunk */
-  GSList *chunks; /* List of allocated chunks */
+  FlatpakOstreeObjectName *current_chunk;
+  gsize current_chunk_used;
+  GSList *chunks;
   GHashTable *hash; /* (element-type FlatpakOstreeObjectName) */
 } FlatpakOstreeObjectNameBag;
 
@@ -460,7 +457,7 @@ object_name_bag_insert (FlatpakOstreeObjectNameBag *bag,
   memcpy (res, name, sizeof (FlatpakOstreeObjectName));
 
   if (bag->current_chunk_used == BAG_CHUNK_SIZE)
-    bag->current_chunk = NULL; /* Need new chunk */
+    bag->current_chunk = NULL;
 
   g_hash_table_add (bag->hash, res);
 }
@@ -484,7 +481,6 @@ traverse_reachable_refs_unlocked (OstreeRepo                  *repo,
 
   checksums = g_hash_table_new_full (g_str_hash, g_str_equal, g_free, NULL);
 
-  /* Get all commits up to depth from the regular refs */
   if (!ostree_repo_list_refs (repo, NULL, &all_refs,
                               cancellable, error))
     return FALSE;
@@ -495,7 +491,6 @@ traverse_reachable_refs_unlocked (OstreeRepo                  *repo,
         return FALSE;
     }
 
-  /* Get all commits up to depth from the collection refs */
   if (!ostree_repo_list_collection_refs (repo, NULL, &all_collection_refs,
                                          OSTREE_REPO_LIST_REFS_EXT_EXCLUDE_REMOTES, cancellable, error))
     return FALSE;
@@ -506,14 +501,12 @@ traverse_reachable_refs_unlocked (OstreeRepo                  *repo,
         return FALSE;
     }
 
-  /* Find reachable objects from each commit checksum */
   GLNX_HASH_TABLE_FOREACH_V (checksums, const char*, checksum)
     {
       g_autoptr(GVariant) extra_commitmeta = NULL;
       g_autoptr(GVariant) commit_reachable = NULL;
       FlatpakOstreeObjectName commit_name;
 
-      /* Early bail-out if we already scanned this commit in the first phase (or via some other branch) */
       flatpak_ostree_object_name_serialize (&commit_name, checksum, OSTREE_OBJECT_TYPE_COMMIT);
       if (object_name_bag_contains (reachable, &commit_name))
         continue;
@@ -651,7 +644,6 @@ prune_unreachable_loose_objects_at (OstreeRepo             *self,
   gboolean exists;
   if (!ot_dfd_iter_init_allow_noent (dfd, prefix, &dfd_iter, &exists, error))
     return FALSE;
-  /* Note early return */
   if (!exists)
     return TRUE;
 
@@ -761,7 +753,6 @@ flatpak_repo_prune (OstreeRepo    *repo,
     }
 
   {
-    /* shared lock in this region, see locking strategy above */
     glnx_autofd int lock_fd = -1;
 
     if (!get_repo_lock (repo, LOCK_SH, &lock_fd, cancellable, error))
@@ -781,7 +772,6 @@ flatpak_repo_prune (OstreeRepo    *repo,
 
   if (!dry_run)
     {
-      /* exclusive lock in this region, see locking strategy above */
       glnx_autofd int lock_fd = -1;
 
       if (!get_repo_lock (repo, LOCK_EX, &lock_fd, cancellable, error))

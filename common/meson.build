@@ -33,9 +33,6 @@ flatpak_version_macros = configure_file(
   install_dir : get_option('includedir') / 'flatpak',
 )
 
-# TODO: After the Autotools build system is removed, we can probably
-# switch this to gnome.mkenums_simple, but it's easier to keep them
-# consistent if we use the same templates
 enums = gnome.mkenums(
   'flatpak-enum-types',
   c_template : 'flatpak-enum-types.c.template',

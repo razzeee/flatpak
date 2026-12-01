@@ -15,4 +15,4 @@ FlatpakZstdDecompressor *flatpak_zstd_decompressor_new (void);
 
 G_END_DECLS
 
-#endif /* __FLATPAK_ZSTD_DECOMPRESSOR_H__ */
+#endif

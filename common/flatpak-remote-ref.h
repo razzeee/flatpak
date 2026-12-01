@@ -61,4 +61,4 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC (FlatpakRemoteRef, g_object_unref)
 
 G_END_DECLS
 
-#endif /* __FLATPAK_REMOTE_REF_H__ */
+#endif

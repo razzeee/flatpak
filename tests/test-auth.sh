@@ -47,9 +47,6 @@ make_updated_app test "" autoinstall "" org.flatpak.Authenticator.test master
 
 assert_not_has_dir $FL_DIR/app/org.flatpak.Authenticator.test/$ARCH/autoinstall/active/files
 
-# Mark as need token, even though the app doesn't have token-type set
-# We should not be able to install this because we will not present
-# the token unnecessarily
 mark_need_token app/org.test.Hello/$ARCH/master the-secret
 
 if ${FLATPAK} ${U} install -y test-repo org.test.Hello master &> install-error-log; then
@@ -58,11 +55,9 @@ fi
 assert_failed_with_401
 assert_not_has_dir $FL_DIR/app/org.flatpak.Authenticator.test/$ARCH/autoinstall/active/files
 
-# Properly mark it with token-type
 EXPORT_ARGS="--token-type=2" make_updated_app
 mark_need_token app/org.test.Hello/$ARCH/master the-secret
 
-# Install with no authenticator
 if ${FLATPAK} ${U} install -y test-repo org.test.Hello master &> install-error-log; then
     assert_not_reached "Should not be able to install without authenticator"
 fi
@@ -72,16 +67,13 @@ assert_not_has_dir $FL_DIR/app/org.flatpak.Authenticator.test/$ARCH/autoinstall/
 ${FLATPAK} ${U} remote-modify test-repo --authenticator-name org.flatpak.Authenticator.test --authenticator-install >&2
 
 flatpak remote-ls test-repo -a -d >&2
-# Install with wrong token
 echo -n not-the-secret > ${XDG_RUNTIME_DIR}/required-token
 if ${FLATPAK} ${U} install -y test-repo org.test.Hello master &> install-error-log; then
     assert_not_reached "Should not be able to install with wrong secret"
 fi
 assert_failed_with_401
-# Now we should have auto-installed the authenticator!
 assert_has_dir $FL_DIR/app/org.flatpak.Authenticator.test/$ARCH/autoinstall/active/files
 
-# Install with right token
 echo -n the-secret > ${XDG_RUNTIME_DIR}/required-token
 ${FLATPAK} ${U} install -y test-repo org.test.Hello master >&2
 assert_file_has_content ${XDG_RUNTIME_DIR}/request "^remote: test-repo$"
@@ -89,43 +81,35 @@ assert_file_has_content ${XDG_RUNTIME_DIR}/request "^uri: http://127.0.0.1:${por
 if [ x${USE_COLLECTIONS_IN_CLIENT-} == xyes ] ; then
     assert_file_has_content ${XDG_RUNTIME_DIR}/request "^options: .*'collection-id': <'org.test.Collection.test'>"
 fi
-# -y/--assumeyes should not send no-interaction to the authenticator (only --noninteractive should)
 assert_not_file_has_content ${XDG_RUNTIME_DIR}/request "no-interaction"
 
 EXPORT_ARGS="--token-type=2" make_updated_app test "" master UPDATE2
 mark_need_token app/org.test.Hello/$ARCH/master the-secret
 
-# Update with wrong token
 echo -n not-the-secret > ${XDG_RUNTIME_DIR}/required-token
 if ${FLATPAK} ${U} update -y org.test.Hello &> install-error-log; then
     assert_not_reached "Should not be able to install with wrong secret"
 fi
 assert_failed_with_401
 
-# Update with right token
 echo -n the-secret > ${XDG_RUNTIME_DIR}/required-token
 ${FLATPAK} ${U} update -y org.test.Hello >&2
 
 ok "installed build-exported token-type app"
 
-# Drop token-type on main version
 make_updated_app test "" master UPDATE3
-# And ensure its installable with no token
 ${FLATPAK} ${U} update -y org.test.Hello >&2
 
-# Use build-commit-from to add it to a new version
 $FLATPAK build-commit-from  --no-update-summary ${FL_GPGARGS} --token-type=2 --disable-fsync --src-ref=app/org.test.Hello/$ARCH/master repos/test app/org.test.Hello/$ARCH/copy >&2
 update_repo
 mark_need_token app/org.test.Hello/$ARCH/copy the-secret
 
-# Install with wrong token
 echo -n not-the-secret > ${XDG_RUNTIME_DIR}/required-token
 if ${FLATPAK} ${U} install -y test-repo org.test.Hello//copy &> install-error-log; then
     assert_not_reached "Should not be able to install with wrong secret"
 fi
 assert_failed_with_401
 
-# Install with right token
 echo -n the-secret > ${XDG_RUNTIME_DIR}/required-token
 ${FLATPAK} ${U} install -y test-repo org.test.Hello//copy >&2
 
@@ -134,25 +118,20 @@ ok "installed build-commit-from token-type app"
 EXPORT_ARGS="--token-type=2" make_updated_app test "" master UPDATE4
 mark_need_token app/org.test.Hello/$ARCH/master the-secret
 
-# In the below test, do a webflow
 touch ${XDG_RUNTIME_DIR}/request-webflow
 touch ${XDG_RUNTIME_DIR}/require-webflow
 echo -n the-secret > ${XDG_RUNTIME_DIR}/required-token
 
-# Broken browser, will not do webflow
 export BROWSER=no-such-binary
 
-# This should fail with no auth due to missing binary
 if ${FLATPAK} ${U} update -y org.test.Hello >&2; then
     assert_not_reached "Should not be able to install with webflow"
 fi
 
 rm ${XDG_RUNTIME_DIR}/require-webflow
 
-# This should be ok, falling back to silent no-auth case due to !require-webflow
 ${FLATPAK} ${U} update -y org.test.Hello >&2
 
-# Try again with real webflow handler (curl)
 touch ${XDG_RUNTIME_DIR}/require-webflow
 export BROWSER=curl
 

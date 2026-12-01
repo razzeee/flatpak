@@ -25,7 +25,6 @@ set -euo pipefail
 
 skip_revokefs_without_fuse
 
-# This test looks for specific localized strings.
 export LC_ALL=C
 
 setup_repo
@@ -122,9 +121,6 @@ EOF
 ok "complete list options"
 
 ${FLATPAK} complete "flatpak create-usb /" 20 "/" | sort > complete_out
-#(diff -u complete_out - || echo "fail") <<EOF
-#__FLATPAK_DIR
-#EOF
 
 ok "complete create-usb"
 

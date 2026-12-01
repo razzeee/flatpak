@@ -34,4 +34,4 @@ FlatpakRelatedRef *flatpak_related_ref_new (const char  *full_ref,
                                             gboolean download,
                                             gboolean     delete);
 
-#endif /* __FLATPAK_RELATED_REF_PRIVATE_H__ */
+#endif

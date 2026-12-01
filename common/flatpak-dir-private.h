@@ -92,14 +92,11 @@ typedef struct
   gboolean  is_oci;
   char     *collection_id;
 
-  /* New format summary */
-
   GVariant   *index;
   GBytes     *index_sig_bytes;
-  GHashTable *index_ht; /* Arch -> subsummary digest (filtered by subsystem) */
-  GHashTable *subsummaries; /* digest -> GVariant */
+  GHashTable *index_ht;
+  GHashTable *subsummaries;
 
-  /* Compat summary */
   GVariant *summary;
   GBytes   *summary_bytes;
   GBytes   *summary_sig_bytes;
@@ -1076,4 +1073,4 @@ gboolean              flatpak_dir_pull_oci_extra_data                       (Ost
                                                                              GCancellable            *cancellable,
                                                                              GError                 **error);
 
-#endif /* __FLATPAK_DIR_H__ */
+#endif

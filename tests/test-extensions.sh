@@ -99,7 +99,6 @@ ostree init --repo=repos/test --mode=archive-z2
 "$(dirname "$0")/make-test-runtime.sh" repos/test org.test.Platform master "" "" bash ls cat echo readlink > /dev/null
 "$(dirname "$0")/make-test-app.sh" repos/test "" master "" > /dev/null
 
-# Modify platform metadata
 ostree checkout -U --repo=repos/test runtime/org.test.Platform/${ARCH}/master platform >&2
 add_extensions platform
 ${FLATPAK} build-export --no-update-summary --disable-sandbox repos/test platform --files=files master >&2
@@ -153,7 +152,6 @@ assert_has_extension_file /usr multiversion/notmaster/extension-org.test.Multive
 
 ok "runtime extensions"
 
-# Modify app metadata
 ostree checkout -U --repo=repos/test app/org.test.Hello/${ARCH}/master hello >&2
 add_extensions hello
 ${FLATPAK} build-export --no-update-summary --disable-sandbox repos/test hello master >&2

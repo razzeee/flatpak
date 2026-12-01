@@ -75,4 +75,4 @@ FLATPAK_EXTERN const char * flatpak_installed_ref_get_eol_rebase (FlatpakInstall
 
 G_END_DECLS
 
-#endif /* __FLATPAK_INSTALLED_REF_H__ */
+#endif

@@ -102,7 +102,7 @@ flatpak_builtin_update (int           argc,
     }
 
   if (opt_noninteractive)
-    opt_yes = TRUE; /* Implied */
+    opt_yes = TRUE;
 
   prefs = &argv[1];
   n_prefs = argc - 1;
@@ -120,7 +120,6 @@ flatpak_builtin_update (int           argc,
 
   transactions = g_ptr_array_new_with_free_func ((GDestroyNotify) g_object_unref);
 
-  /* Walk through the array backwards so we can safely remove */
   for (k = dirs->len; k > 0; k--)
     {
       FlatpakTransaction *transaction;
@@ -257,7 +256,7 @@ flatpak_builtin_update (int           argc,
       if (!flatpak_transaction_run (transaction, cancellable, error))
         {
           if (g_error_matches (*error, FLATPAK_ERROR, FLATPAK_ERROR_ABORTED))
-            g_clear_error (error);  /* Don't report on stderr */
+            g_clear_error (error);
 
           return FALSE;
         }
@@ -300,7 +299,7 @@ flatpak_complete_update (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    default: /* REF */
+    default:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
       flatpak_complete_options (completion, user_entries);

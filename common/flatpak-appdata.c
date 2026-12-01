@@ -45,7 +45,7 @@ typedef struct
   gboolean   in_content_rating;
   char      *lang;
   guint64    timestamp;
-  const char *id;  /* interned */
+  const char *id;
 } ParserData;
 
 static void

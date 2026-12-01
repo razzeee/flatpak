@@ -77,4 +77,4 @@ void flatpak_image_source_build_commit_metadata (FlatpakImageSource *self,
 
 GVariant *flatpak_image_source_make_fake_commit      (FlatpakImageSource *image_source);
 GVariant *flatpak_image_source_make_summary_metadata (FlatpakImageSource *self);
-#endif /* __FLATPAK_IMAGE_SOURCE_H__ */
+#endif

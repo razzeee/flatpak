@@ -7,9 +7,6 @@ set -euo pipefail
 skip_without_bwrap
 skip_revokefs_without_fuse
 
-# Override the httpd function to enable header logging before setup_repo calls
-# it. The web-server.py will log Flatpak-Ref and Flatpak-Upgrade-From headers
-# to httpd-headers-log.
 httpd () {
     if [ $# -eq 0 ] ; then
         set web-server.py repos "$(pwd)"/httpd-headers-log

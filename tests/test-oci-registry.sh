@@ -24,8 +24,6 @@ set -euo pipefail
 
 skip_without_bwrap
 
-# Start the fake registry server
-
 if [ x${USE_HTTPS} = xyes ] ; then
     cat > openssl.config <<EOF
 [req]
@@ -96,29 +94,19 @@ client="python3 $test_srcdir/oci-registry-client.py $client_args --url=${scheme}
 
 setup_repo_no_add oci
 
-# Add OCI bundles to it
-
 ${FLATPAK} build-bundle --runtime --oci $FL_GPGARGS repos/oci oci/platform-image org.test.Platform >&2
 $client add platform latest "$(pwd)/oci/platform-image"
 
 ${FLATPAK} build-bundle --oci $FL_GPGARGS repos/oci oci/app-image org.test.Hello >&2
 $client add hello latest "$(pwd)/oci/app-image"
 
-# Add an OCI remote
-
 ${FLATPAK} remote-add ${U} oci-registry "oci+${scheme}://127.0.0.1:${port}" >&2
-
-# Check that the images we expect are listed
 
 images=$(${FLATPAK} remote-ls ${U} --columns=app oci-registry | sort | tr '\n' ' ' | sed 's/ $//')
 assert_streq "$images" "org.test.Hello org.test.Platform"
 ok "list remote"
 
-# Pull appstream data
-
 ${FLATPAK} update ${U} --appstream oci-registry >&2
-
-# Check that the appstream and icons exist
 
 if [ x${USE_SYSTEMDIR-} == xyes ] ; then
     appstream=$SYSTEMDIR/appstream/oci-registry/$ARCH/appstream.xml.gz
@@ -134,13 +122,10 @@ assert_has_file $icondir/64x64/org.test.Hello.png
 
 ok "appstream"
 
-# Test that 'flatpak search' works
 ${FLATPAK} search org.test.Hello > search-results
 assert_file_has_content search-results "Print a greeting"
 
 ok "search"
-
-# Replace with the app image with detached icons, check that the icons work
 
 old_icon_hash=$(md5sum "$icondir/64x64/org.test.Hello.png")
 rm "$icondir/64x64/org.test.Hello.png"
@@ -152,8 +137,6 @@ new_icon_hash=$(md5sum "$icondir/64x64/org.test.Hello.png")
 assert_streq "$old_icon_hash" "$new_icon_hash"
 
 ok "detached icons"
-
-# Try installing from the remote
 
 ${FLATPAK} ${U} install -y oci-registry org.test.Hello >&2
 
@@ -196,8 +179,6 @@ assert_streq "$updates" ""
 
 ok "no updates after OCI update"
 
-# Remove the app from the registry, check that things were removed properly
-
 $client delete hello latest
 
 images=$(${FLATPAK} remote-ls ${U} --columns=app oci-registry | sort | tr '\n' ' ' | sed 's/ $//')
@@ -211,8 +192,6 @@ assert_not_has_file $icondir/64x64
 
 ok "appstream change"
 
-# Build and install an app with zstd-compressed layers
-
 make_updated_app oci "" "" "ZSTD"
 
 ${FLATPAK} build-bundle --oci --oci-layer-compress=zstd $FL_GPGARGS repos/oci oci/app-image-zstd org.test.Hello >&2
@@ -225,8 +204,6 @@ run org.test.Hello &> hello_out
 assert_file_has_content hello_out '^Hello world, from a sandboxZSTD$'
 
 ok "export and install zstd layers"
-
-# Change the remote to a non-OCI remote, check that we cleaned up
 
 if [ x${USE_SYSTEMDIR-} == xyes ] ; then
     base=$SYSTEMDIR
@@ -244,12 +221,8 @@ assert_not_has_dir $base/appstream/oci-registry
 
 ok "change remote to non-OCI"
 
-# Change it back and refetch
-
 ${FLATPAK} remote-modify ${U} --url=oci+${scheme}://127.0.0.1:${port} oci-registry >&2
 ${FLATPAK} update ${U} --appstream oci-registry >&2
-
-# Delete the remote, check that everything was removed
 
 assert_has_file $base/oci/oci-registry.index.gz
 assert_has_file $base/oci/oci-registry.summary
@@ -262,10 +235,6 @@ assert_not_has_file $base/oci/oci-registry.summary
 assert_not_has_dir $base/appstream/oci-registry
 
 ok "delete remote"
-
-# Try installing the platform via a flatpakref file. We use a different URL
-# for the runtime repo so we can test that the origin remote is pruned on
-# uninstall below.
 
 cat << EOF > runtime-repo.flatpakrepo
 [Flatpak Repo]
@@ -293,9 +262,6 @@ assert_has_file $base/oci/platform-origin.index.gz
 
 ok "install via flatpakref"
 
-# Uninstall, check that the origin remote was pruned, and files were
-# cleaned up properly
-
 ${FLATPAK} ${U} -y uninstall org.test.Platform >&2
 
 ${FLATPAK} remotes > remotes-list
@@ -304,8 +270,6 @@ assert_not_file_has_content remotes-list '^platform-origin'
 assert_not_has_file $base/oci/platform-origin.index.gz
 
 ok "prune origin remote"
-
-# Install from a (non-OCI) bundle, check that the repo-url is respected
 
 ${FLATPAK} build-bundle --runtime --repo-url "oci+${scheme}://127.0.0.1:${port}" $FL_GPGARGS repos/oci org.test.Platform.flatpak org.test.Platform >&2
 
@@ -318,8 +282,6 @@ assert_has_file $base/oci/platform-origin.index.gz
 
 ok "install via bundle"
 
-# Install an app from a bundle
-
 ${FLATPAK} build-bundle --repo-url "oci+${scheme}://127.0.0.1:${port}" $FL_GPGARGS repos/oci org.test.Hello.flatpak org.test.Hello >&2
 
 ${FLATPAK} ${U} install -y --bundle org.test.Hello.flatpak >&2
@@ -330,8 +292,6 @@ assert_file_has_content remotes-list "^hello-origin.*[ 	]oci+${scheme}://127\.0\
 assert_has_file $base/oci/hello-origin.index.gz
 
 ok "app install via bundle"
-
-# Install an updated app bundle with a different origin
 
 make_updated_app oci
 ${FLATPAK} build-bundle --repo-url "${scheme}://127.0.0.1:${port}" $FL_GPGARGS repos/oci org.test.Hello.flatpak org.test.Hello >&2
@@ -375,8 +335,6 @@ if false && [ x${USE_SYSTEMDIR-} != xyes ]; then
 else
     ok "install image from registry # skip  Not supported"
 fi
-
-# Test OCI signing
 
 ${FLATPAK} build-bundle --runtime --oci "${FL_GPGARGS}" repos/oci oci/platform-image org.test.Platform >&2
 digest=$(jq -r '.manifests[0].digest' "$(pwd)/oci/platform-image/index.json")

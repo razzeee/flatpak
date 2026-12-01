@@ -125,7 +125,6 @@ read_gpg_data (GCancellable *cancellable,
       g_ptr_array_add (streams, input_stream);
     }
 
-  /* Chain together all the --keyring options as one long stream. */
   source_stream = (GInputStream *) flatpak_chain_input_stream_new (streams);
 
   return flatpak_read_stream (source_stream, FALSE, error);
@@ -189,7 +188,6 @@ install_bundle (FlatpakDir *dir,
 
   if (opt_gpg_file != NULL)
     {
-      /* Override gpg_data from file */
       gpg_data = read_gpg_data (cancellable, error);
       if (gpg_data == NULL)
         return FALSE;
@@ -205,7 +203,7 @@ install_bundle (FlatpakDir *dir,
   if (!flatpak_transaction_run (transaction, cancellable, error))
     {
       if (g_error_matches (*error, FLATPAK_ERROR, FLATPAK_ERROR_ABORTED))
-        g_clear_error (error); /* Don't report on stderr */
+        g_clear_error (error);
 
       return FALSE;
     }
@@ -274,7 +272,7 @@ install_from (FlatpakDir *dir,
   if (!flatpak_transaction_run (transaction, cancellable, error))
     {
       if (g_error_matches (*error, FLATPAK_ERROR, FLATPAK_ERROR_ABORTED))
-        g_clear_error (error); /* Don't report on stderr */
+        g_clear_error (error);
 
       return FALSE;
     }
@@ -304,7 +302,6 @@ install_image (FlatpakDir      *dir,
 
   if (opt_gpg_file != NULL)
     {
-      /* Override gpg_data from file */
       gpg_data = read_gpg_data (cancellable, error);
       if (gpg_data == NULL)
         return FALSE;
@@ -320,7 +317,7 @@ install_image (FlatpakDir      *dir,
   if (!flatpak_transaction_run (transaction, cancellable, error))
     {
       if (g_error_matches (*error, FLATPAK_ERROR, FLATPAK_ERROR_ABORTED))
-        g_clear_error (error); /* Don't report on stderr */
+        g_clear_error (error);
 
       return FALSE;
     }
@@ -353,7 +350,6 @@ flatpak_builtin_install (int argc, char **argv, GCancellable *cancellable, GErro
                                      &dirs, cancellable, error))
     return FALSE;
 
-  /* Start with the default or specified dir, this is fine for opt_bundle or opt_from */
   dir = g_object_ref (g_ptr_array_index (dirs, 0));
 
   if (!opt_bundle && !opt_from && !opt_image && argc >= 2)
@@ -384,7 +380,7 @@ flatpak_builtin_install (int argc, char **argv, GCancellable *cancellable, GErro
     auto_remote = TRUE;
 
   if (opt_noninteractive)
-    opt_yes = TRUE; /* Implied */
+    opt_yes = TRUE;
 
   if (opt_include_sdk || opt_include_debug)
     opt_or_update = TRUE;
@@ -404,9 +400,6 @@ flatpak_builtin_install (int argc, char **argv, GCancellable *cancellable, GErro
     }
   else
     {
-      /* If the remote was used, and no single dir was specified, find which
-       * one based on the remote. If the remote isn't found assume it's a ref
-       * and we should auto-detect the remote. */
       if (!auto_remote)
         {
           g_autoptr(GError) local_error = NULL;
@@ -437,11 +430,6 @@ flatpak_builtin_install (int argc, char **argv, GCancellable *cancellable, GErro
 
           remote_dir_pairs = g_ptr_array_new_with_free_func ((GDestroyNotify) remote_dir_pair_free);
 
-          /* Search all remotes for a matching ref. This is imperfect
-           * because it only takes the first specified ref into account and
-           * doesn't distinguish between an exact match and a fuzzy match, but
-           * that's okay because the user will be asked to confirm the remote
-           */
           for (i = 0; i < dirs->len; i++)
             {
               FlatpakDir *this_dir = g_ptr_array_index (dirs, i);
@@ -570,7 +558,6 @@ flatpak_builtin_install (int argc, char **argv, GCancellable *cancellable, GErro
           flatpak_split_partial_ref_arg_novalidate (pref, kinds, opt_arch, target_branch,
                                                     &matched_kinds, &id, &arch, &branch);
 
-          /* We used _novalidate so that the id can be partial, but we can still validate the branch */
           if (branch != NULL && !flatpak_is_valid_branch (branch, -1, &local_error))
             return flatpak_fail_error (error, FLATPAK_ERROR_INVALID_REF,
                                        _("Invalid branch %s: %s"), branch, local_error->message);
@@ -636,7 +623,7 @@ flatpak_builtin_install (int argc, char **argv, GCancellable *cancellable, GErro
   if (!flatpak_transaction_run (transaction, cancellable, error))
     {
       if (g_error_matches (*error, FLATPAK_ERROR, FLATPAK_ERROR_ABORTED))
-        g_clear_error (error); /* Don't report on stderr */
+        g_clear_error (error);
 
       return FALSE;
     }
@@ -666,7 +653,7 @@ flatpak_complete_install (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* LOCATION/REMOTE */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
       flatpak_complete_options (completion, user_entries);
@@ -684,7 +671,7 @@ flatpak_complete_install (FlatpakCompletion *completion)
 
       break;
 
-    default: /* REF */
+    default:
       flatpak_complete_partial_ref (completion, kinds, opt_arch, dir, completion->argv[1]);
       break;
     }

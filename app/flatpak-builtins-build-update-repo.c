@@ -211,7 +211,6 @@ generate_one_delta (OstreeRepo   *repo,
   g_autoptr(GVariant) params = NULL;
 
   parambuilder = g_variant_builder_new (G_VARIANT_TYPE ("a{sv}"));
-  /* Fall back for 1 meg files */
   g_variant_builder_add (parambuilder, "{sv}",
                          "min-fallback-size", g_variant_new_uint32 (1));
   params = g_variant_ref_sink (g_variant_builder_end (parambuilder));
@@ -327,7 +326,6 @@ generate_all_deltas (OstreeRepo   *repo,
   g_print ("Generating static deltas\n");
 
   parambuilder = g_variant_builder_new (G_VARIANT_TYPE ("a{sv}"));
-  /* Fall back for 1 meg files */
   g_variant_builder_add (parambuilder, "{sv}",
                          "min-fallback-size", g_variant_new_uint32 (1));
   params = g_variant_ref_sink (g_variant_builder_end (parambuilder));
@@ -390,12 +388,10 @@ generate_all_deltas (OstreeRepo   *repo,
         }
       else if (g_str_has_prefix (ref, "appstream2/"))
         {
-          /* Always delta this */
           ignore_ref = FALSE;
         }
       else
         {
-          /* Ignore unknown ref types */
           ignore_ref = TRUE;
         }
 
@@ -421,7 +417,6 @@ generate_all_deltas (OstreeRepo   *repo,
             return FALSE;
         }
 
-      /* Mark this one as wanted */
       g_hash_table_insert (wanted_deltas_hash, g_strdup (commit), GINT_TO_POINTER (1));
 
       parent_commit = ostree_commit_get_parent (variant);
@@ -447,7 +442,6 @@ generate_all_deltas (OstreeRepo   *repo,
                 return FALSE;
             }
 
-          /* Mark parent-to-current as wanted */
           g_hash_table_insert (wanted_deltas_hash, g_strdup (from_parent), GINT_TO_POINTER (1));
 
           /* We also want to keep around the parent and the grandparent-to-parent deltas
@@ -688,7 +682,7 @@ flatpak_complete_build_update_repo (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* LOCATION */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
 

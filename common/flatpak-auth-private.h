@@ -62,4 +62,4 @@ char *                       flatpak_auth_create_request_path       (const char 
                                                                      const char                   *token,
                                                                      GError                      **error);
 
-#endif /* __FLATPAK_AUTH_H__ */
+#endif

@@ -24,7 +24,6 @@ access_method_call (GDBusConnection       *connection,
     {
       GVariantBuilder res_builder;
 
-      /* Always allow */
       g_variant_builder_init (&res_builder, G_VARIANT_TYPE_VARDICT);
       g_dbus_method_invocation_return_value (invocation,
                                              g_variant_new ("(u@a{sv})",
@@ -87,9 +86,9 @@ static const GDBusInterfaceInfo access_interface_info = {
 };
 
 static const GDBusInterfaceVTable access_vtable = {
-  access_method_call, /* _method_call */
-  NULL, /* _get_property */
-  NULL  /* _set_property */
+  access_method_call,
+  NULL,
+  NULL
 };
 
 static void

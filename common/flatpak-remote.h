@@ -128,4 +128,4 @@ FLATPAK_EXTERN FlatpakRemoteType flatpak_remote_get_remote_type (FlatpakRemote *
 
 G_END_DECLS
 
-#endif /* __FLATPAK_REMOTE_H__ */
+#endif

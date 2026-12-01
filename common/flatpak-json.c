@@ -165,7 +165,6 @@ demarshal (JsonNode            *parent_node,
             g_autoptr(GList) members = json_object_get_members (object);
             GList *l;
 
-            /* Verify that all members are known properties if strict flag is set */
             for (l = members; l != NULL; l = l->next)
               {
                 const char *member_name = l->data;
@@ -234,11 +233,8 @@ demarshal (JsonNode            *parent_node,
               }
           }
 
-        /* NULL terminate */
         g_ptr_array_add (obj_array, NULL);
 
-        /* We always set the array, even if it is partial, because we don't know how
-           to free what we demarshalled so far */
         *(gpointer *) dest = (gpointer *) g_ptr_array_free (g_steal_pointer (&obj_array), FALSE);
         return res;
       }
@@ -324,7 +320,6 @@ flatpak_json_from_node (JsonNode *node, GType type, GError **error)
   gpointer class;
   int i;
 
-  /* We should handle these before we get here */
   g_assert (node != NULL);
   g_assert (JSON_NODE_TYPE (node) != JSON_NODE_NULL);
 

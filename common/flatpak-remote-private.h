@@ -41,4 +41,4 @@ gboolean flatpak_remote_commit_filter (FlatpakRemote *self,
                                        GCancellable  *cancellable,
                                        GError       **error);
 
-#endif /* __FLATPAK_REMOTE_PRIVATE_H__ */
+#endif

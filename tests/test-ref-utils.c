@@ -202,13 +202,13 @@ test_valid_name (void)
     "com.example.Foo",
     "a.b.c",
     "org._7_zip.Archiver",
-    "org._7_zip._7-zip",    /* "-" in last element discouraged but allowed */
+    "org._7_zip._7-zip",
     "uk.co.pseudorandom.name.has.many.components",
   };
   static const char * const bad[] =
   {
     "",
-    "a.b",        /* not enough elements */
+    "a.b",
     "org.7_zip.Archiver",
     "org._7-zip.Archiver",
     "\xc3\xa1",   /* U+00E1 LATIN SMALL LETTER A WITH ACUTE */

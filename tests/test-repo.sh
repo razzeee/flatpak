@@ -25,10 +25,8 @@ set -euo pipefail
 skip_without_bwrap
 skip_revokefs_without_fuse
 
-#Regular repo
 setup_repo
 
-# Ensure we have appdata
 if ! ostree show --repo=repos/test appstream/${ARCH} > /dev/null; then
     assert_not_reached "No appstream branch"
 fi
@@ -47,7 +45,6 @@ if [ x${USE_COLLECTIONS_IN_CLIENT-} == xyes ] ; then
         assert_not_reached "Should fail remote-add due to missing GPG key"
     fi
 elif [ x${USE_COLLECTIONS_IN_SERVER-} == xyes ] ; then
-    # Set a collection ID and GPG on the server, but not in the client configuration
     setup_repo_no_add test-no-gpg org.test.Collection.NoGpg
     port=$(cat httpd-port)
     ${FLATPAK} remote-add ${U} --no-gpg-verify test-no-gpg-repo "http://127.0.0.1:${port}/test-no-gpg" >&2
@@ -57,7 +54,6 @@ fi
 
 ${FLATPAK} remote-add ${U} --no-gpg-verify local-test-no-gpg-repo "$(pwd)/repos/test-no-gpg" >&2
 
-#alternative gpg key repo
 GPGPUBKEY="${FL_GPG_HOMEDIR2}/pubring.gpg" GPGARGS="${FL_GPGARGS2}" setup_repo test-gpg2 org.test.Collection.Gpg2
 
 #remote with missing GPG key
@@ -68,13 +64,11 @@ if ${FLATPAK} remote-add ${U} test-missing-gpg-repo "http://127.0.0.1:${port}/te
     assert_not_reached "Should fail metadata-update due to missing gpg key"
 fi
 
-#remote with wrong GPG key
 port=$(cat httpd-port)
 if ${FLATPAK} remote-add ${U} --gpg-import=${FL_GPG_HOMEDIR2}/pubring.gpg test-wrong-gpg-repo "http://127.0.0.1:${port}/test" >&2; then
     assert_not_reached "Should fail metadata-update due to wrong gpg key"
 fi
 
-# Remove new appstream branch so we can test deploying the old one
 rm -rf repos/test/refs/heads/appstream2
 ${FLATPAK} build-update-repo ${BUILD_UPDATE_REPO_FLAGS-} --no-update-appstream ${FL_GPGARGS} repos/test >&2
 
@@ -90,7 +84,6 @@ assert_has_file $FL_DIR/appstream/test-repo/$ARCH/active/appstream.xml.gz
 
 ok "update compat appstream"
 
-# Then regenerate new appstream branch and verify that we update to it
 update_repo
 
 ${FLATPAK} ${U} --appstream update test-repo >&2
@@ -104,7 +97,6 @@ assert_has_file $FL_DIR/appstream/test-repo/$ARCH/active/appstream.xml.gz
 
 ok "update appstream"
 
-# Test that 'flatpak search' works
 ${FLATPAK} search Hello > search-results
 assert_file_has_content search-results "Print a greeting"
 
@@ -201,7 +193,6 @@ ok "no typo correction if ref contains periods"
 
 ${FLATPAK} ${U} uninstall -y org.test.Hello >&2
 
-# Temporarily disable some remotes so that org.test.Hello only exists in one
 ${FLATPAK} ${U} remote-modify --disable test-missing-gpg-repo >&2
 ${FLATPAK} ${U} remote-modify --disable test-wrong-gpg-repo >&2
 ${FLATPAK} ${U} remote-modify --disable test-gpg2-repo >&2
@@ -210,7 +201,6 @@ if [ x${USE_COLLECTIONS_IN_CLIENT-} != xyes ] ; then
     ${FLATPAK} ${U} remote-modify --disable test-no-gpg-repo >&2
 fi
 
-# Note: The missing remote is only auto-corrected without user interaction because we're using -y
 ${FLATPAK} ${U} install -y org.test.Hello |& tee install-log >&2
 assert_file_has_content install-log "org\.test\.Hello"
 
@@ -235,7 +225,6 @@ assert_file_has_content install-error-log "Server returned status 404"
 
 ok "install fails gracefully for 404 URLs"
 
-# Use a new remote so we can be sure it doesn't match any existing one's URL
 setup_repo_no_add flatpakref org.test.Collection.Flatpakref
 
 cat << EOF > repos/flatpakref/flatpakref-repo.flatpakrepo
@@ -266,8 +255,6 @@ fi
 
 ${FLATPAK} ${U} uninstall -y org.test.Platform org.test.Hello >&2
 
-# Ensure that only one remote is added even though the URL in the flatpakref
-# does not have a trailing slash and the URL in the flatpakrepo file does
 NUM_REMOTES_BEFORE=$(flatpak remotes | wc -l)
 ${FLATPAK} ${U} install -y org.test.Hello.flatpakref >&2
 NUM_REMOTES_AFTER=$(flatpak remotes | wc -l)
@@ -502,7 +489,6 @@ assert_not_file_has_content repo-info "new-title"
 UPDATE_REPO_ARGS=--title=new-title update_repo
 assert_file_has_content repos/test/config new-title
 
-# This should make us automatically pick up the new metadata
 ${FLATPAK} ${U} install -y test-repo org.test.Platform >&2
 ${FLATPAK} ${U} remotes -d | grep ^test-repo > repo-info
 assert_file_has_content repo-info "new-title"
@@ -521,7 +507,6 @@ ostree init --repo=repos/test-copy --mode=archive-z2 ${copy_collection_args} >&2
 ${FLATPAK} build-commit-from --no-update-summary --end-of-life=Reason1 --src-repo=repos/test repos/test-copy app/org.test.Hello/$ARCH/master >&2
 update_repo test-copy ${COPY_COLLECTION_ID}
 
-# Ensure we have no eol app in appdata
 if ! ostree show --repo=repos/test-copy appstream/${ARCH} > /dev/null; then
     assert_not_reached "No appstream branch"
 fi
@@ -537,7 +522,6 @@ ${FLATPAK} ${U} install -y test-repo org.test.Hello >&2
 
 EXPORT_ARGS="--end-of-life=Reason2" make_updated_app
 
-# Ensure we have no eol app in appdata
 if ! ostree show --repo=repos/test appstream/${ARCH} > /dev/null; then
     assert_not_reached "No appstream branch"
 fi
@@ -547,7 +531,6 @@ assert_not_file_has_content appdata.xml "org\.test\.Hello\.desktop"
 ${FLATPAK} repo --branches repos/test > branches-log
 assert_file_has_content branches-log "^app/org\.test\.Hello/.*eol=Reason2"
 
-# eol only visible in remote-ls if -a:
 ${FLATPAK} ${U} remote-ls --columns=ref test-repo > remote-ls-log
 assert_not_file_has_content remote-ls-log "app/org\.test\.Hello/"
 
@@ -566,7 +549,6 @@ assert_file_has_content list-log "org\.test\.Hello/.*eol=Reason2"
 
 ${FLATPAK} ${U} uninstall -y org.test.Hello >&2
 
-# Remove eol for future tests
 EXPORT_ARGS="" make_updated_app
 
 ok "eol build-export"
@@ -596,8 +578,6 @@ ${FLATPAK} build-commit-from --no-update-summary --end-of-life-rebase=org.test.H
 GPGARGS="${FL_GPGARGS}" "$(dirname "$0")/make-test-app.sh" repos/test-rebase org.test.NewHello master "${REBASE_COLLECTION_ID}" "NEW" > /dev/null
 update_repo test-rebase
 
-# Temporarily set the minimum free space to something astronomical to make the
-# install of the rebased app fail.
 orig_min_free_space=$(ostree --repo=$FL_DIR/repo config get core.min-free-space-size || :)
 ostree --repo=$FL_DIR/repo config set core.min-free-space-size 999TB
 
@@ -610,52 +590,43 @@ fi
 assert_has_dir $FL_DIR/app/org.test.Hello/$ARCH/master/active/files
 assert_not_has_dir $FL_DIR/app/org.test.NewHello/$ARCH/master/active/files
 
-# Restore the original minimum free space.
 if [ -n "$orig_min_free_space" ]; then
     ostree --repo=$FL_DIR/repo config set core.min-free-space-size "$orig_min_free_space"
 else
     ostree --repo=$FL_DIR/repo config unset core.min-free-space-size
 fi
 
-# Now do a --no-deploy update and check the old version is still installed
 ${FLATPAK} ${U} update -y --no-deploy org.test.Hello >&2
 
 assert_has_dir $HOME/.var/app/org.test.Hello
 assert_has_file $HOME/.var/app/org.test.Hello/data/a-file
 assert_not_has_dir $HOME/.var/app/org.test.NewHello
 
-# Finally actually do the update.
 ${FLATPAK} ${U} update -y org.test.Hello >&2
 
-# Make sure we got the new version installed
 assert_has_dir $FL_DIR/app/org.test.NewHello/$ARCH/master/active/files
 assert_not_has_file $FL_DIR/app/org.test.NewHello/$ARCH/master/active/files
 
 ${FLATPAK} run --command=bash org.test.NewHello -c 'echo foo > $XDG_DATA_HOME/another-file' >&2
 
-# Ensure we migrated the app data
 assert_has_dir $HOME/.var/app/org.test.NewHello
 assert_has_file $HOME/.var/app/org.test.NewHello/data/a-file
 assert_has_file $HOME/.var/app/org.test.NewHello/data/another-file
 
-# And that the old is symlinked
 assert_has_symlink $HOME/.var/app/org.test.Hello
 assert_has_file $HOME/.var/app/org.test.Hello/data/a-file
 assert_has_file $HOME/.var/app/org.test.Hello/data/another-file
 
-# Simulate removal of app data dir
 rm -rf $HOME/.var/app/org.test.NewHello
 
 ${FLATPAK} run org.test.NewHello >&2
 
-# Ensure the data dir is re-created instead of migrating the symlink
 assert_has_dir $HOME/.var/app/org.test.NewHello
 
 ${FLATPAK} ${U} uninstall -y org.test.NewHello org.test.Platform >&2
 
 ok "eol-rebase"
 
-# Remove any pin of the runtime from an earlier test
 ${FLATPAK} ${U} pin --remove runtime/org.test.Platform/$ARCH/master &>/dev/null || true
 
 EXPORT_ARGS="--end-of-life=Reason3" make_updated_runtime
@@ -681,11 +652,9 @@ assert_file_has_content info-log "End-of-life: Reason3"
 
 assert_has_dir $FL_DIR/runtime/org.test.Platform/$ARCH/master/active/files
 
-# Update the app to a different runtime branch
 make_updated_runtime "" "" "mainline" ""
 make_updated_app "" "" "" "UPDATED99" "" "mainline"
 
-# First update with --no-deploy and check the old runtime is still installed
 ${FLATPAK} ${U} update -y --no-deploy org.test.Hello >&2
 
 assert_has_dir $FL_DIR/runtime/org.test.Platform/$ARCH/master/active/files
@@ -693,11 +662,9 @@ assert_not_has_dir $FL_DIR/runtime/org.test.Platform/$ARCH/mainline/active/files
 
 ${FLATPAK} ${U} update -y org.test.Hello >&2
 
-# The previous runtime should have been removed during the update
 assert_has_dir $FL_DIR/runtime/org.test.Platform/$ARCH/mainline/active/files
 assert_not_has_dir $FL_DIR/runtime/org.test.Platform/$ARCH/master/active/files
 
-# Revert things for future tests
 EXPORT_ARGS="" make_updated_runtime
 make_updated_app "" "" "" "UPDATED100" "" "master"
 ${FLATPAK} ${U} uninstall -y --all >&2
@@ -709,7 +676,6 @@ ok "eol runtime uninstalled on app update to different runtime"
 
 ${FLATPAK} ${U} install -y test-repo org.test.Hello >&2
 
-# Runtime isn't EOL at time of app uninstall, so it's left alone
 ${FLATPAK} ${U} uninstall -y org.test.Hello >&2
 assert_has_dir $FL_DIR/runtime/org.test.Platform/$ARCH/master/active/files
 
@@ -718,15 +684,12 @@ ${FLATPAK} ${U} update -y org.test.Platform >&2
 ${FLATPAK} ${U} info org.test.Platform > info-log
 assert_file_has_content info-log "End-of-life: Reason4"
 
-# Now that the runtime is EOL and unused it should be uninstalled by the
-# update command. Check first that it's not uninstalled with --no-deploy.
 ${FLATPAK} ${U} update -y --no-deploy >&2
 assert_has_dir $FL_DIR/runtime/org.test.Platform/$ARCH/master/active/files
 
 ${FLATPAK} ${U} update -y >&2
 assert_not_has_dir $FL_DIR/runtime/org.test.Platform/$ARCH/master/active/files
 
-# Revert things for future tests
 EXPORT_ARGS="" make_updated_runtime
 ${FLATPAK} ${U} uninstall -y --all >&2
 
@@ -739,22 +702,18 @@ UPDATE_REPO_ARGS="--redirect-url=http://127.0.0.1:${port}/test-gpg3 --gpg-import
 SRC_RUNTIME_REPO="test" GPGPUBKEY="${FL_GPG_HOMEDIR2}/pubring.gpg" GPGARGS="${FL_GPGARGS2}" setup_repo_no_add test-gpg3 org.test.Collection.test master
 
 ${FLATPAK} ${U} update -y org.test.Platform >&2
-# Ensure we have the new uri
 ${FLATPAK} ${U} remotes -d | grep ^test-repo > repo-info
 assert_file_has_content repo-info "/test-gpg3"
 
-# Make sure we also get new installs from the new repo
 GPGARGS="${FL_GPGARGS2}" make_updated_app test-gpg3 org.test.Collection.test master
 update_repo test-gpg3 org.test.Collection.test
 
 ${FLATPAK} ${U} install -y test-repo org.test.Hello >&2
 assert_file_has_content $FL_DIR/app/org.test.Hello/$ARCH/master/active/files/bin/hello.sh UPDATED
 
-# Switch back to the old url to unconfuse other tests
 UPDATE_REPO_ARGS="--redirect-url=" update_repo
 ${FLATPAK} ${U} remote-modify --url="http://127.0.0.1:${port}/test" test-repo >&2
 
-# Also remove app so we can install the older one from the previous repo
 ${FLATPAK} ${U} uninstall -y org.test.Hello >&2
 
 ok "redirect url and gpg key"
@@ -790,7 +749,6 @@ if ${FLATPAK} ${INVERT_U} uninstall -y org.test.Hello >&2; then
     assert_not_reached "Should not be able to uninstall ${INVERT_U} when installed ${U}"
 fi
 
-# Test that unspecified --user/--system finds the right one, so no ${U}
 ${FLATPAK} uninstall -y org.test.Platform org.test.Hello >&2
 
 ${FLATPAK} ${U} list --columns=ref > list-log
@@ -839,13 +797,11 @@ ${FLATPAK} ${U} list --columns=ref > list-log
 assert_not_file_has_content list-log "org\.test\.Hello/"
 assert_not_file_has_content list-log "org\.test\.Platform/"
 
-# Disable the remote to make sure we don't do i/o
 port=$(cat httpd-port)
 ${FLATPAK} ${U} remote-modify --url="http://127.0.0.1:${port}/disable-test" test-repo
 
 ${FLATPAK} ${U} install -y --no-pull test-repo org.test.Hello >&2
 
-# re-enable remote
 ${FLATPAK} ${U} remote-modify --url="http://127.0.0.1:${port}/test" test-repo >&2
 
 ${FLATPAK} ${U} list --columns=ref > list-log
@@ -879,7 +835,6 @@ setup_repo
 
 ok "uninstall with missing remote"
 
-# Remove any pin of the runtime from an earlier test
 ${FLATPAK} ${U} pin --remove runtime/org.test.Platform/$ARCH/master &>/dev/null || true
 
 ${FLATPAK} ${U} list -a --columns=ref > list-log
@@ -897,8 +852,6 @@ ${FLATPAK} ${U} install -y test-repo org.test.Platform >&2
 ${FLATPAK} ${U} list -a --columns=ref > list-log
 assert_file_has_content list-log "org\.test\.Platform/"
 
-# Check that the runtime won't be removed if it's pinned
-# (which happens during the install above)
 ${FLATPAK} ${U} pin > pins
 assert_file_has_content pins "runtime/org\.test\.Platform/$ARCH/master"
 NUM_PINS=$(cat pins | wc -l)
@@ -912,7 +865,6 @@ ${FLATPAK} ${U} uninstall -y --unused >&2
 ${FLATPAK} ${U} list -a --columns=ref > list-log
 assert_file_has_content list-log "org\.test\.Platform/"
 
-# Remove the pin and try again
 ${FLATPAK} ${U} pin --remove "runtime/org.test.Platform/$ARCH/master" >&2
 ${FLATPAK} ${U} uninstall -y --unused >&2
 ${FLATPAK} ${U} list -a --columns=ref > list-log
@@ -920,14 +872,6 @@ assert_not_file_has_content list-log "org\.test\.Platform/"
 
 ok "uninstall --unused ignores pinned runtimes"
 
-# Test that remote-ls works in all of the following cases:
-# * system remote, and --system is used
-# * system remote, and --system is omitted
-# * user remote, and --user is used
-# * user remote, and --user is omitted
-# and fails in the following cases:
-# * system remote, and --user is used
-# * user remote, and --system is used
 if [ x${USE_SYSTEMDIR-} == xyes ]; then
     ${FLATPAK} --system remote-ls --columns=ref test-repo > repo-list
     assert_file_has_content repo-list "org\.test\.Hello/"
@@ -954,21 +898,12 @@ fi
 
 ok "remote-ls"
 
-# Test that remote-ls can take a file:// URI
 ${FLATPAK} build-update-repo  ${BUILD_UPDATE_REPO_FLAGS-} --no-update-appstream repos/test >&2
 ${FLATPAK} remote-ls --columns=ref "file://$(pwd)/repos/test" > repo-list
 assert_file_has_content repo-list "org\.test\.Hello/"
 
 ok "remote-ls URI"
 
-# Test that remote-modify works in all of the following cases:
-# * system remote, and --system is used
-# * system remote, and --system is omitted
-# * user remote, and --user is used
-# * user remote, and --user is omitted
-# and fails in the following cases:
-# * system remote, and --user is used
-# * user remote, and --system is used
 if [ x${USE_SYSTEMDIR-} == xyes ]; then
     ${FLATPAK} --system remote-modify --title=NewTitle test-repo >&2
     ${FLATPAK} remotes -d | grep ^test-repo > repo-info
@@ -1003,14 +938,6 @@ fi
 
 ok "remote-modify"
 
-# Test that remote-delete works in all of the following cases:
-# * system remote, and --system is used
-# * system remote, and --system is omitted
-# * user remote, and --user is used
-# * user remote, and --user is omitted
-# and fails in the following cases:
-# * system remote, and --user is used
-# * user remote, and --system is used
 if [ x${USE_SYSTEMDIR-} == xyes ]; then
     ${FLATPAK} --system remote-delete test-repo >&2
     ${FLATPAK} remotes > repo-info
@@ -1045,14 +972,6 @@ fi
 
 ok "remote-delete"
 
-# Test that remote-info works in all of the following cases:
-# * system remote, and --system is used
-# * system remote, and --system is omitted
-# * user remote, and --user is used
-# * user remote, and --user is omitted
-# and fails in the following cases:
-# * system remote, and --user is used
-# * user remote, and --system is used
 if [ x${USE_SYSTEMDIR-} == xyes ]; then
     ${FLATPAK} --system remote-info test-repo org.test.Hello > remote-ref-info
     assert_file_has_content remote-ref-info "ID: org\.test\.Hello$"
@@ -1090,7 +1009,6 @@ assert_file_has_content remote-ref-info "ID: org\.test\.Hello$"
 ${FLATPAK} ${U} update --appstream test-repo >&2
 assert_file_has_content $FL_DIR/appstream/test-repo/$ARCH/active/appstream.xml "app/org\.test\.Hello/"
 
-# Make a copy so we can remove it later
 cp "${test_srcdir}/test.filter" test.filter
 ${FLATPAK} ${U} remote-modify test-repo --filter "$(pwd)/test.filter" >&2
 
@@ -1111,7 +1029,6 @@ fi
 ${FLATPAK} ${U} update --appstream test-repo >&2
 assert_not_file_has_content $FL_DIR/appstream/test-repo/$ARCH/active/appstream.xml "app/org\.test\.Hello/"
 
-# Ensure that filter works even when the filter file is removed (uses the backup)
 rm -f test.filter
 ${FLATPAK} ${U} remote-ls --columns=ref -a test-repo > remote-ls-log
 assert_not_file_has_content remote-ls-log "app/org\.test\.Hello/"
@@ -1127,8 +1044,6 @@ fi
 ${FLATPAK} ${U} update --appstream test-repo >&2
 assert_not_file_has_content $FL_DIR/appstream/test-repo/$ARCH/active/appstream.xml "app/org\.test\.Hello/"
 
-# Remove filter
-
 ${FLATPAK} ${U} remote-modify test-repo --no-filter >&2
 
 ${FLATPAK} ${U} remote-ls --columns=ref -a test-repo > remote-ls-log
@@ -1138,8 +1053,6 @@ assert_file_has_content remote-ls-log "runtime/org\.test\.Platform/"
 
 ok "filter"
 
-# Try installing it from a flatpakrepo file. Don’t uninstall afterwards because
-# we need it for the next test.
 cat << EOF > test.flatpakrepo
 [Flatpak Repo]
 Url=http://127.0.0.1:${port}/test-no-gpg
@@ -1156,7 +1069,6 @@ if ${FLATPAK} ${U} remote-add test-repo test.flatpakrepo >&2; then
     assert_not_reached "should not be able to add pre-existing remote"
 fi
 
-# No-op
 ${FLATPAK} ${U} remote-add --if-not-exists test-repo test.flatpakrepo >&2
 
 
@@ -1206,7 +1118,6 @@ ${FLATPAK} ${U} remote-add  --filter="${test_srcdir}/test.filter" new-repo test.
 
 assert_remote_has_config new-repo xa.filter "${test_srcdir}/test.filter"
 
-# This should unset the filter:
 ${FLATPAK} ${U} remote-add --if-not-exists new-repo test.flatpakrepo >&2
 assert_remote_has_no_config new-repo xa.filter
 

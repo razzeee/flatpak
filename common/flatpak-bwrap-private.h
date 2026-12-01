@@ -24,7 +24,7 @@
 typedef struct
 {
   GPtrArray *argv;
-  GArray    *noinherit_fds; /* Just keep these open while the bwrap lives */
+  GArray    *noinherit_fds;
   GArray    *fds;
   GStrv      envp;
   GPtrArray *runtime_dir_members;
@@ -60,7 +60,7 @@ void          flatpak_bwrap_append_argsv (FlatpakBwrap *bwrap,
                                           char        **args,
                                           int           len);
 void          flatpak_bwrap_append_bwrap (FlatpakBwrap *bwrap,
-                                          FlatpakBwrap *other);       /* Steals the fds */
+                                          FlatpakBwrap *other);
 void          flatpak_bwrap_append_args (FlatpakBwrap *bwrap,
                                          GPtrArray    *other_array);
 gboolean      flatpak_bwrap_add_args_data_fd_dup (FlatpakBwrap  *bwrap,
@@ -104,4 +104,4 @@ int           flatpak_bwrap_add_sync_fd (FlatpakBwrap *bwrap);
 G_DEFINE_AUTOPTR_CLEANUP_FUNC (FlatpakBwrap, flatpak_bwrap_free)
 
 
-#endif /* __FLATPAK_BWRAP_H__ */
+#endif

@@ -67,27 +67,22 @@ have_xattrs() {
     setfattr -n user.testvalue -v somevalue $1/test-xattrs > /dev/null 2>&1
 }
 
-# Without anything else, cached for 30 minutes
 assert_ok "/" $test_tmpdir/output
 assert_cached "/" $test_tmpdir/output
 rm -f $test_tmpdir/output*
 
-# An explicit cache-lifetime
 assert_ok "/?max-age=3600" $test_tmpdir/output
 assert_cached "/?max-age=3600" $test_tmpdir/output
 rm -f $test_tmpdir/output*
 
-# Turn off caching
 assert_ok "/?max-age=0" $test_tmpdir/output
 assert_ok "/?max-age=0" $test_tmpdir/output
 rm -f $test_tmpdir/output*
 
-# Turn off caching a different way
 assert_ok "/?no-cache" $test_tmpdir/output
 assert_ok "/?no-cache" $test_tmpdir/output
 rm -f $test_tmpdir/output*
 
-# Expires support
 assert_ok "/?expires-future" $test_tmpdir/output
 assert_cached "/?expires-future" $test_tmpdir/output
 rm -f $test_tmpdir/output*
@@ -98,19 +93,16 @@ rm -f $test_tmpdir/output*
 
 ok 'http cache lifetimes'
 
-# Revalidation with an etag
 assert_ok "/?etag&no-cache" $test_tmpdir/output
 assert_304 "/?etag&no-cache" $test_tmpdir/output
 rm -f $test_tmpdir/output*
 
-# Revalidation with a modified time
 assert_ok "/?modified-time&no-cache" $test_tmpdir/output
 assert_304 "/?modified-time&no-cache" $test_tmpdir/output
 rm -f $test_tmpdir/output*
 
 ok 'http revalidation'
 
-# Test compressed downloading and storage
 assert_ok --compressed "/compress" $test_tmpdir/output
 contents=$(gunzip -c < $test_tmpdir/output)
 assert_streq $contents path=/compress
@@ -118,7 +110,6 @@ rm -f $test_tmpdir/output*
 
 ok 'compressed download'
 
-# Test uncompressed downloading with compressed storage
 assert_ok --compressed "/compress?ignore-accept-encoding" $test_tmpdir/output
 contents=$(gunzip -c < $test_tmpdir/output)
 assert_streq $contents path=/compress?ignore-accept-encoding
@@ -126,7 +117,6 @@ rm -f $test_tmpdir/output*
 
 ok 'compress after download'
 
-# A dropped response must be retried without retaining its partial contents.
 for path in /empty-reply /partial-reply; do
     assert_ok "$path" $test_tmpdir/output
     contents=$(cat $test_tmpdir/output)
@@ -141,7 +131,6 @@ rm -f $test_tmpdir/output*
 
 ok 'retry dropped responses'
 
-# Make httpcache reject xattrs even when the filesystem supports them.
 httpcache=(env FLATPAK_TEST_NO_XATTRS=1 "${test_builddir}/httpcache")
 assert_ok "/?etag&no-cache" $test_tmpdir/output
 assert_has_file $test_tmpdir/output.flatpak.http
@@ -149,8 +138,6 @@ assert_304 "/?etag&no-cache" $test_tmpdir/output
 rm -f $test_tmpdir/output*
 httpcache=("${test_builddir}/httpcache")
 ok "no-xattrs"
-
-# Testing with xattr support
 
 xattrs_tempdir=`mktemp -d /var/tmp/test-flatpak-XXXXXX`
 xattrs_cleanup () {

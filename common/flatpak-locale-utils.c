@@ -256,7 +256,7 @@ flatpak_get_locale_langs_from_accounts_dbus (GDBusProxy *proxy, GPtrArray *langs
                   g_autofree char *lang = NULL;
 
                   if (strcmp (locale, "") == 0)
-                    continue; /* This user wants the system default locale */
+                    continue;
 
                   lang = flatpak_get_lang_from_locale (locale);
                   if (lang != NULL && !flatpak_g_ptr_array_contains_string (langs, lang))
@@ -345,12 +345,10 @@ flatpak_get_system_locales (void)
       g_autoptr(GDBusProxy) accounts_proxy = NULL;
       g_autoptr(GDBusProxy) localed_proxy = NULL;
 
-      /* Get the system default locales */
       localed_proxy = flatpak_locale_get_localed_dbus_proxy ();
       if (localed_proxy != NULL)
         flatpak_get_locale_langs_from_localed_dbus (localed_proxy, langs);
 
-      /* Add user account languages from AccountsService */
       accounts_proxy = flatpak_locale_get_accounts_dbus_proxy ();
       if (accounts_proxy != NULL)
         if (!flatpak_get_all_langs_from_accounts_dbus (accounts_proxy, langs))

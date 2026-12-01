@@ -15,7 +15,6 @@ function __fish_complete_flatpak
             case __FLATPAK_DIR
                 __fish_complete_directories "$current_token"
             case '*'
-                # completing a value for option
                 if string match -- "--*=" "$current_token"
                     echo "$current_token$sugg"
                 else

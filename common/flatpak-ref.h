@@ -77,4 +77,4 @@ FLATPAK_EXTERN const char *   flatpak_ref_get_collection_id (FlatpakRef *self);
 
 G_END_DECLS
 
-#endif /* __FLATPAK_REF_H__ */
+#endif

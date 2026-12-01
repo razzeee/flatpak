@@ -489,4 +489,4 @@ FLATPAK_EXTERN gboolean          flatpak_installation_run_triggers (FlatpakInsta
 
 G_END_DECLS
 
-#endif /* __FLATPAK_INSTALLATION_H__ */
+#endif

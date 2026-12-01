@@ -41,12 +41,10 @@ jobs:
       - name: Extract release information
         if: inputs.publish
         run: |
-          # Extract the release version
           releaseVersion=`meson introspect --projectinfo _build/ | jq -r .version`
           echo "releaseVersion=$releaseVersion" | tee -a $GITHUB_ENV
           echo $releaseVersion
 
-          # Extract the changelog
           {
             echo "releaseChangelog<<EOF"
             perl -0777nE 'print $& if /(?<=\n\n).*?(?=\nChanges in)/sg' NEWS
@@ -55,7 +53,6 @@ jobs:
           } | tee -a $GITHUB_ENV
           echo $releaseChangelog
 
-          # Check if version is a pre-release
           preRelease=$((`echo $releaseVersion | cut -d '.' -f2` % 2))
           {
             echo -n "preRelease="

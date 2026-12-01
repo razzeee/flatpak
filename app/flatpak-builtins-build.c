@@ -97,7 +97,6 @@ add_empty_font_dirs_xml (FlatpakBwrap *bwrap)
 {
   const char *font_dirs_path = "/run/host/font-dirs.xml";
 
-  /* Check if a bind mount already exists for this path */
   if (has_bind_mount_for_path (bwrap, font_dirs_path))
     return;
 
@@ -109,18 +108,15 @@ add_empty_font_dirs_xml (FlatpakBwrap *bwrap)
     g_warning ("Unable to add fontconfig data snippet");
 }
 
-/* Unset FD_CLOEXEC on the array of fds passed in @user_data */
 static void
 child_setup (gpointer user_data)
 {
   GArray *fd_array = user_data;
   int i;
 
-  /* If no fd_array was specified, don't care. */
   if (fd_array == NULL)
     return;
 
-  /* Otherwise, mark not - close-on-exec all the fds in the array */
   for (i = 0; i < fd_array->len; i++)
     fcntl (g_array_index (fd_array, int, i), F_SETFD, 0);
 }
@@ -161,16 +157,12 @@ find_matching_extension_group_in_metakey (GKeyFile   *metakey,
                                         NULL,
                                         &extension_tag);
 
-      /* Check 1: Does this extension have the same tag as the
-       * specified tag (including if both are NULL)? If so, use it */
       if (g_strcmp0 (extension_tag, specified_tag) == 0)
         {
           *out_extension_group = g_strdup (group_name);
           return TRUE;
         }
 
-      /* Check 2: Keep track of this extension group as the last
-       * seen one. If it was the only one then we can use it. */
       last_seen_group = group_name;
     }
 
@@ -181,8 +173,6 @@ find_matching_extension_group_in_metakey (GKeyFile   *metakey,
     }
   else if (n_extension_groups == 0)
     {
-      /* Check 2: No extension groups, this is not an error case as
-       * we check the parent later. */
       *out_extension_group = NULL;
       return TRUE;
     }
@@ -265,7 +255,6 @@ flatpak_builtin_build (int argc, char **argv, GCancellable *cancellable, GError 
   rest_argc = 0;
   for (i = 1; i < argc; i++)
     {
-      /* The non-option is the directory, take it out of the arguments */
       if (argv[i][0] != '-')
         {
           rest_argv_start = i;
@@ -422,7 +411,6 @@ flatpak_builtin_build (int argc, char **argv, GCancellable *cancellable, GError 
 
       if (x_group == NULL)
         {
-          /* Failed, look for subdirectories=true parent */
           char *last_dot = strrchr (id, '.');
 
           if (last_dot != NULL)
@@ -500,7 +488,6 @@ flatpak_builtin_build (int argc, char **argv, GCancellable *cancellable, GError 
 
   run_flags |= flatpak_context_features_to_run_flags (features);
 
-  /* Unless manually specified, we disable dbus proxy */
   if (!flatpak_context_get_needs_session_bus_proxy (arg_context))
     run_flags |= FLATPAK_RUN_FLAG_NO_SESSION_BUS_PROXY;
 
@@ -513,7 +500,6 @@ flatpak_builtin_build (int argc, char **argv, GCancellable *cancellable, GError 
   if (opt_log_system_bus)
     run_flags |= FLATPAK_RUN_FLAG_LOG_SYSTEM_BUS;
 
-  /* Never set up an a11y bus for builds */
   run_flags |= FLATPAK_RUN_FLAG_NO_A11Y_BUS_PROXY;
 
   glnx_autofd int usr_fd = -1;
@@ -548,8 +534,6 @@ flatpak_builtin_build (int argc, char **argv, GCancellable *cancellable, GError 
     flatpak_bwrap_add_args (bwrap,
                             "--tmpfs", extension_tmpfs_point,
                             NULL);
-
-  /* We add the actual bind below so that we're not shadowed by other extensions or their tmpfs */
 
   if (extension_point)
     dest = g_strdup (extension_point);
@@ -599,7 +583,6 @@ flatpak_builtin_build (int argc, char **argv, GCancellable *cancellable, GError 
 
   flatpak_run_extend_ld_path (bwrap, app_ld_path, runtime_ld_path);
 
-  /* Mount this after the above extensions so we always win */
   if (extension_point)
     flatpak_bwrap_add_args (bwrap,
                             "--bind", flatpak_file_get_path_cached (res_files), extension_point,
@@ -642,7 +625,6 @@ flatpak_builtin_build (int argc, char **argv, GCancellable *cancellable, GError 
                               NULL);
     }
 
-  /* Add empty font-dirs.xml only if user hasn't already mapped it */
   add_empty_font_dirs_xml (bwrap);
 
   if (opt_build_dir != NULL)
@@ -671,7 +653,6 @@ flatpak_builtin_build (int argc, char **argv, GCancellable *cancellable, GError 
   pid_path = g_build_filename (instance_id_host_dir, "pid", NULL);
   g_file_set_contents (pid_path, pid_str, -1, NULL);
 
-  /* Ensure we unset O_CLOEXEC */
   child_setup (bwrap->fds);
   if (execvpe (flatpak_get_bwrap (), (char **) bwrap->argv->pdata, bwrap->envp) == -1)
     {
@@ -680,7 +661,6 @@ flatpak_builtin_build (int argc, char **argv, GCancellable *cancellable, GError 
       return FALSE;
     }
 
-  /* Not actually reached... */
   return TRUE;
 }
 
@@ -698,7 +678,7 @@ flatpak_complete_build (FlatpakCompletion *completion)
   switch (completion->argc)
     {
     case 0:
-    case 1: /* DIR */
+    case 1:
       flatpak_complete_options (completion, global_entries);
       flatpak_complete_options (completion, options);
 
