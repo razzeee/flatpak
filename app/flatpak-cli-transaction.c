@@ -255,7 +255,7 @@ set_op_progress (FlatpakCliTransaction       *self,
     }
 }
 
-static void
+static const char *
 spin_op_progress (FlatpakCliTransaction       *self,
                   FlatpakTransactionOperation *op)
 {
@@ -266,21 +266,19 @@ spin_op_progress (FlatpakCliTransaction       *self,
     "\\",
   };
 
-  set_op_progress (self, op, p[self->op_progress++ % G_N_ELEMENTS (p)]);
+  const char *frame = p[self->op_progress++ % G_N_ELEMENTS (p)];
+  set_op_progress (self, op, frame);
+  return frame;
 }
 
 static void
-progress_changed_cb (FlatpakTransactionProgress *progress,
-                     gpointer                    data)
+append_progress_bar (GString  *str,
+                     int       bar_length,
+                     int       percent,
+                     gboolean  estimated)
 {
-  FlatpakCliTransaction *cli = data;
-  FlatpakTransaction *self = FLATPAK_TRANSACTION (cli);
-  g_autoptr(FlatpakTransactionOperation) op = flatpak_transaction_get_current_operation (self);
-  g_autoptr(GString) str = g_string_new ("");
   int i;
   int n_full, partial;
-  g_autofree char *speed = NULL;
-  int bar_length;
   const char *partial_blocks[] = {
     " ",
     "▏",
@@ -293,36 +291,12 @@ progress_changed_cb (FlatpakTransactionProgress *progress,
   };
   const char *full_block = "█";
 
-  guint percent = flatpak_transaction_progress_get_progress (progress);
-  guint64 start_time = flatpak_transaction_progress_get_start_time (progress);
-  guint64 elapsed_time = (g_get_monotonic_time () - start_time) / G_USEC_PER_SEC;
-  guint64 transferred = flatpak_transaction_progress_get_bytes_transferred (progress);
-  guint64 total = flatpak_transaction_progress_get_bytes_total (progress);
-  guint64 bytes_per_second = flatpak_transaction_progress_get_bytes_per_second (progress);
-  guint64 max = flatpak_transaction_operation_get_download_size (op);
-
-  if (elapsed_time > 0)
-    {
-      g_autofree char *formatted_bytes_sec = g_format_size (bytes_per_second);
-      g_autofree char *remaining = NULL;
-      remaining = format_progress_remaining_time (transferred, total, bytes_per_second,
-                                                  flatpak_transaction_progress_get_is_estimating (progress));
-      /* Formatted size/remaining time in seconds */
-      speed = g_strdup_printf (_("%s/s%s%s"), formatted_bytes_sec, remaining ? "  " : "", remaining ? remaining : "");
-      cli->speed_len = MAX (cli->speed_len, strlen (speed) + 2);
-    }
-
-  spin_op_progress (cli, op);
-
-  bar_length = MIN (20, cli->table_width - (strlen (cli->progress_msg) + 6 + cli->speed_len));
-
   n_full = (bar_length * percent) / 100;
   partial = (((bar_length * percent) % 100) * G_N_ELEMENTS (partial_blocks)) / 100;
   /* The above should guarantee this: */
   g_assert (partial >= 0);
   g_assert (partial < G_N_ELEMENTS (partial_blocks));
 
-  g_string_append (str, cli->progress_msg);
   g_string_append (str, " ");
 
   if (flatpak_fancy_output ())
@@ -346,7 +320,70 @@ progress_changed_cb (FlatpakTransactionProgress *progress,
   g_string_append (str, " ");
   /* Download progress percentage, use the appropriate
     percent format for your language */
-  g_string_append_printf (str, _("%3d%%"), percent);
+  if (estimated)
+    g_string_append_printf (str, _("~%d%%"), percent);
+  else
+    g_string_append_printf (str, _("%3d%%"), percent);
+}
+
+static void
+progress_changed_cb (FlatpakTransactionProgress *progress,
+                     gpointer                    data)
+{
+  FlatpakCliTransaction *cli = data;
+  FlatpakTransaction *self = FLATPAK_TRANSACTION (cli);
+  g_autoptr(FlatpakTransactionOperation) op = flatpak_transaction_get_current_operation (self);
+  FlatpakTransactionOperationType type = flatpak_transaction_operation_get_operation_type (op);
+  gboolean is_download_operation = type == FLATPAK_TRANSACTION_OPERATION_INSTALL ||
+                                   type == FLATPAK_TRANSACTION_OPERATION_UPDATE;
+  guint64 total;
+  FlatpakDownloadState state = flatpak_transaction_progress_get_download_state (progress, &total);
+  guint64 transferred = flatpak_transaction_progress_get_bytes_transferred (progress);
+  guint64 bytes_per_second = flatpak_transaction_progress_get_bytes_per_second (progress);
+  gboolean has_total = state == FLATPAK_DOWNLOAD_KNOWN || state == FLATPAK_DOWNLOAD_ESTIMATED;
+  gboolean estimated = state == FLATPAK_DOWNLOAD_ESTIMATED;
+  gboolean downloading = is_download_operation && state != FLATPAK_DOWNLOAD_FINISHED &&
+                         !(state == FLATPAK_DOWNLOAD_KNOWN && transferred == total);
+  g_autoptr(GString) str = g_string_new (cli->progress_msg);
+  g_autofree char *bytes = NULL;
+  g_autofree char *speed = NULL;
+  int percent = -1;
+  const char *spinner;
+
+  if (is_download_operation)
+    {
+      bytes = format_download_progress (transferred, has_total ? total : 0, estimated, &percent);
+
+      if (downloading)
+        {
+          g_string_truncate (str, 0);
+          if (cli->n_ops == 1)
+            g_string_append (str, _("Downloading…"));
+          else
+            g_string_append_printf (str, _("Downloading %d/%d…"), cli->op, cli->n_ops);
+        }
+      else
+        percent = -1;
+    }
+  else
+    percent = flatpak_transaction_progress_get_progress (progress);
+
+  if (downloading && has_total && bytes_per_second > 0)
+    {
+      g_autofree char *formatted_bytes_sec = g_format_size (bytes_per_second);
+      g_autofree char *remaining = format_progress_remaining_time (transferred, total, bytes_per_second, FALSE);
+      speed = g_strdup_printf (_("%s/s%s%s"), formatted_bytes_sec, remaining ? "  " : "", remaining ? remaining : "");
+      cli->speed_len = MAX (cli->speed_len, strlen (speed) + 2);
+    }
+
+  spinner = spin_op_progress (cli, op);
+  if (!flatpak_fancy_output () && bytes)
+    g_string_append_printf (str, "  %s", bytes);
+  if (percent >= 0)
+    {
+      int bar_length = flatpak_fancy_output () ? CLAMP (cli->table_width - (int) str->len - 7 - cli->speed_len, 0, 20) : 20;
+      append_progress_bar (str, bar_length, percent, is_download_operation && estimated);
+    }
 
   if (speed)
     g_string_append_printf (str, "  %s", speed);
@@ -354,24 +391,17 @@ progress_changed_cb (FlatpakTransactionProgress *progress,
   if (flatpak_fancy_output ())
     {
       flatpak_table_printer_set_cell (cli->printer, cli->progress_row, 0, str->str);
-      if (flatpak_transaction_operation_get_operation_type (op) != FLATPAK_TRANSACTION_OPERATION_UNINSTALL)
+      if (bytes)
         {
-          g_autofree char *formatted_max = NULL;
-          g_autofree char *formatted = NULL;
-          g_autofree char *text = NULL;
-          int row;
-
-          // avoid "bytes"
-          formatted = transferred < 1000 ? g_format_size (1000) : g_format_size (transferred);
-          formatted_max = max < 1000 ? g_format_size (1000) : g_format_size (max);
-
-          text = g_strdup_printf ("%s / %s", formatted, formatted_max);
-          row = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (op), "row"));
-          flatpak_table_printer_set_decimal_cell (cli->printer, row, cli->download_col, text);
+          int row = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (op), "row"));
+          flatpak_table_printer_set_decimal_cell (cli->printer, row, cli->download_col, bytes);
         }
       if (!redraw (cli))
-        g_print ("\r%s", str->str); /* redraw failed, just update the progress */
-      flatpak_pty_set_progress (percent);
+        g_print ("\r[%s] %s%s%s" FLATPAK_ANSI_CLEAR_LINE_END, spinner, str->str, bytes ? "  " : "", bytes ? bytes : "");
+      if (percent >= 0)
+        flatpak_pty_set_progress (percent);
+      else
+        flatpak_pty_clear_progress ();
     }
   else
     g_print ("%s\n", str->str);

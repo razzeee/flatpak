@@ -992,6 +992,26 @@ format_duration (guint64 duration)
 }
 
 char *
+format_download_progress (guint64  transferred,
+                          guint64  total,
+                          gboolean estimated,
+                          int     *percent)
+{
+  g_autofree char *formatted = g_format_size (transferred);
+  g_autofree char *formatted_total = NULL;
+
+  if (total == 0 || transferred > total)
+    {
+      *percent = -1;
+      return g_steal_pointer (&formatted);
+    }
+
+  *percent = transferred == total ? 100 : MIN (99, (int) (100.0 * transferred / total + 0.5));
+  formatted_total = g_format_size (total);
+  return g_strdup_printf ("%s / %s%s", formatted, estimated ? "~" : "", formatted_total);
+}
+
+char *
 format_progress_remaining_time (guint64 bytes_transferred,
                                 guint64 bytes_total,
                                 guint64 bytes_per_second,

@@ -34,6 +34,7 @@
 
 #define FLATPAK_ANSI_ROW_N "\x1b[%d;1H"
 #define FLATPAK_ANSI_CLEAR "\x1b[0J"
+#define FLATPAK_ANSI_CLEAR_LINE_END "\x1b[K"
 #define FLATPAK_ANSI_SYNC_START "\x1b[?2026h"
 #define FLATPAK_ANSI_SYNC_END "\x1b[?2026l"
 

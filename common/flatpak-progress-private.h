@@ -58,9 +58,12 @@ void flatpak_progress_reset_extra_data (FlatpakProgress *self);
 void flatpak_progress_update_extra_data (FlatpakProgress *self,
                                          guint64          downloaded_bytes);
 void flatpak_progress_complete_extra_data_download (FlatpakProgress *self,
-                                                    guint64          download_size);
+                                                    guint64          download_size,
+                                                    gboolean         cached);
 
-void flatpak_progress_start_oci_pull (FlatpakProgress *self);
+void flatpak_progress_start_oci_pull (FlatpakProgress *self,
+                                      gboolean         local);
+void flatpak_progress_finish_oci_layers (FlatpakProgress *self);
 void flatpak_progress_update_oci_pull (FlatpakProgress *self,
                                        guint64          total_size,
                                        guint64          pulled_size,
@@ -74,6 +77,16 @@ void flatpak_progress_set_update_interval (FlatpakProgress *self,
 guint64 flatpak_progress_get_bytes_transferred (FlatpakProgress *self);
 guint64 flatpak_progress_get_transferred_extra_data_bytes (FlatpakProgress *self);
 guint64 flatpak_progress_get_bytes_total (FlatpakProgress *self);
+typedef enum
+{
+  FLATPAK_DOWNLOAD_UNKNOWN,
+  FLATPAK_DOWNLOAD_ESTIMATED,
+  FLATPAK_DOWNLOAD_KNOWN,
+  FLATPAK_DOWNLOAD_FINISHED
+} FlatpakDownloadState;
+
+FlatpakDownloadState flatpak_progress_get_download_state (FlatpakProgress *self,
+                                                          guint64         *total);
 guint64 flatpak_progress_get_start_time (FlatpakProgress *self);
 guint64 flatpak_progress_get_bytes_per_second (FlatpakProgress *self);
 const char *flatpak_progress_get_status (FlatpakProgress *self);

@@ -643,6 +643,29 @@ test_parse_datetime (void)
 }
 
 static void
+test_format_download_progress (void)
+{
+  int percent;
+  g_autofree char *transferred = g_format_size (252700000);
+  g_autofree char *total = g_format_size (310000000);
+  g_autofree char *expected = g_strdup_printf ("%s / %s", transferred, total);
+  g_autofree char *estimate = g_strdup_printf ("%s / ~%s", transferred, total);
+  g_autofree char *estimated = NULL;
+  g_autofree char *unknown = NULL;
+  g_autofree char *known = format_download_progress (252700000, 310000000, FALSE, &percent);
+  g_assert_cmpstr (known, ==, expected);
+  g_assert_cmpint (percent, ==, 82);
+
+  estimated = format_download_progress (252700000, 310000000, TRUE, &percent);
+  g_assert_cmpstr (estimated, ==, estimate);
+  g_assert_cmpint (percent, ==, 82);
+
+  unknown = format_download_progress (252700000, 0, FALSE, &percent);
+  g_assert_cmpstr (unknown, ==, transferred);
+  g_assert_cmpint (percent, ==, -1);
+}
+
+static void
 test_format_progress_remaining_time (void)
 {
   g_autofree char *remaining = NULL;
@@ -693,6 +716,7 @@ main (int argc, char *argv[])
   g_test_add_func ("/app/fancy-output", test_fancy_output);
   g_test_add_func ("/app/format-choices", test_format_choices);
   g_test_add_func ("/app/format-progress-remaining-time", test_format_progress_remaining_time);
+  g_test_add_func ("/app/format-download-progress", test_format_download_progress);
   g_test_add_func ("/app/looks-like-branch", test_looks_like_branch);
   g_test_add_func ("/app/number-prompt", test_number_prompt);
   g_test_add_func ("/app/parse-datetime", test_parse_datetime);

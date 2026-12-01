@@ -400,6 +400,13 @@ flatpak_transaction_progress_get_bytes_total (FlatpakTransactionProgress *self)
   return flatpak_progress_get_bytes_total (self->progress_obj);
 }
 
+FlatpakDownloadState
+flatpak_transaction_progress_get_download_state (FlatpakTransactionProgress *self,
+                                                guint64                    *total)
+{
+  return flatpak_progress_get_download_state (self->progress_obj, total);
+}
+
 /**
  * flatpak_transaction_progress_get_start_time:
  * @self: a #FlatpakTransactionProgress

@@ -6650,6 +6650,7 @@ flatpak_dir_pull_extra_data_to_bytes (FlatpakDir       *self,
   g_autoptr(GBytes) bytes = NULL;
   g_autoptr(GFile) extra_local_file = NULL;
   g_autoptr(GFile) base_dir = NULL;
+  gboolean cached;
 
   flatpak_repo_parse_extra_data_sources (extra_data_sources,
                                          extra_data_index,
@@ -6694,7 +6695,8 @@ flatpak_dir_pull_extra_data_to_bytes (FlatpakDir       *self,
                                          name,
                                          NULL);
 
-  if (g_file_query_exists (extra_local_file, cancellable))
+  cached = g_file_query_exists (extra_local_file, cancellable);
+  if (cached)
     {
       gsize extra_local_size;
       g_autofree char *extra_local_contents = NULL;
@@ -6751,7 +6753,7 @@ flatpak_dir_pull_extra_data_to_bytes (FlatpakDir       *self,
                                  _("Wrong size for extra data %s"), uri);
     }
 
-  flatpak_progress_complete_extra_data_download (progress, download_size);
+  flatpak_progress_complete_extra_data_download (progress, download_size, cached);
 
   actual_sha256 = g_compute_checksum_for_bytes (G_CHECKSUM_SHA256, bytes);
   if (strcmp (actual_sha256, expected_sha256) != 0)
@@ -7111,7 +7113,7 @@ flatpak_dir_mirror_oci (FlatpakDir          *self,
         return FALSE;
     }
 
-  flatpak_progress_start_oci_pull (progress);
+  flatpak_progress_start_oci_pull (progress, flatpak_oci_registry_is_local (flatpak_image_source_get_registry (image_source)));
 
   g_info ("Mirroring OCI image %s", flatpak_image_source_get_digest (image_source));
 
@@ -7120,6 +7122,7 @@ flatpak_dir_mirror_oci (FlatpakDir          *self,
   if (!res)
     return FALSE;
 
+  flatpak_progress_finish_oci_layers (progress);
   if (!flatpak_dir_mirror_oci_extra_data (self,
                                           dst_registry,
                                           image_source,
@@ -7175,7 +7178,8 @@ flatpak_dir_pull_oci (FlatpakDir          *self,
   if (repo == NULL)
     repo = self->repo;
 
-  flatpak_progress_start_oci_pull (progress);
+  registry = flatpak_image_source_get_registry (image_source);
+  flatpak_progress_start_oci_pull (progress, flatpak_oci_registry_is_local (registry));
 
   g_info ("Pulling OCI image %s", oci_digest);
 
@@ -7187,6 +7191,7 @@ flatpak_dir_pull_oci (FlatpakDir          *self,
 
   g_info ("Imported OCI image as checksum %s", checksum);
 
+  flatpak_progress_finish_oci_layers (progress);
   if (!flatpak_dir_setup_extra_data (self, state, repo,
                                      ref, checksum, token,
                                      flatpak_flags,
@@ -7212,7 +7217,6 @@ flatpak_dir_pull_oci (FlatpakDir          *self,
       name = g_file_get_path (file);
     }
 
-  registry = flatpak_image_source_get_registry (image_source);
   (flatpak_dir_log) (self, __FILE__, __LINE__, __FUNCTION__, name,
                      "pull oci", flatpak_oci_registry_get_uri (registry), ref, NULL, NULL, NULL,
                      "Pulled %s from %s", ref, flatpak_oci_registry_get_uri (registry));

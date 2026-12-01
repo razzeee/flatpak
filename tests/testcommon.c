@@ -1454,12 +1454,14 @@ static void
 test_progress_bytes_total (void)
 {
   g_autoptr(FlatpakProgress) progress = NULL;
+  guint64 total;
   int count = 0;
 
   progress = flatpak_progress_new (progress_test_cb, &count);
   g_assert_cmpuint (flatpak_progress_get_bytes_total (progress), ==, 0);
+  g_assert_cmpint (flatpak_progress_get_download_state (progress, &total), ==, FLATPAK_DOWNLOAD_UNKNOWN);
 
-  flatpak_progress_start_oci_pull (progress);
+  flatpak_progress_start_oci_pull (progress, FALSE);
   g_assert_cmpuint (flatpak_progress_get_bytes_total (progress), ==, 0);
 
   flatpak_progress_update_oci_pull (progress, 1000, 250, 4, 1);
@@ -1467,21 +1469,73 @@ test_progress_bytes_total (void)
   g_assert_cmpuint (flatpak_progress_get_bytes_transferred (progress), ==, 250);
   g_assert_cmpuint (flatpak_progress_get_transferred_extra_data_bytes (progress), ==, 0);
   g_assert_cmpuint (flatpak_progress_get_bytes_total (progress), ==, 1000);
+  g_assert_cmpint (flatpak_progress_get_download_state (progress, &total), ==, FLATPAK_DOWNLOAD_KNOWN);
+  g_assert_cmpuint (total, ==, 1000);
+
+  flatpak_progress_finish_oci_layers (progress);
+  g_assert_cmpuint (count, ==, 2);
+  g_assert_cmpint (flatpak_progress_get_download_state (progress, &total), ==, FLATPAK_DOWNLOAD_FINISHED);
+  g_assert_cmpuint (total, ==, 250);
 
   flatpak_progress_init_extra_data (progress, 1, 200);
   g_assert_cmpuint (flatpak_progress_get_bytes_total (progress), ==, 1200);
+  g_assert_cmpint (flatpak_progress_get_download_state (progress, &total), ==, FLATPAK_DOWNLOAD_KNOWN);
+  g_assert_cmpuint (total, ==, 450);
 
   flatpak_progress_start_extra_data (progress);
   flatpak_progress_update_extra_data (progress, 50);
-  g_assert_cmpuint (count, ==, 2);
+  g_assert_cmpuint (count, ==, 3);
   g_assert_cmpuint (flatpak_progress_get_bytes_transferred (progress), ==, 250);
   g_assert_cmpuint (flatpak_progress_get_transferred_extra_data_bytes (progress), ==, 50);
   g_assert_cmpuint (flatpak_progress_get_bytes_total (progress), ==, 1200);
 
-  flatpak_progress_start_oci_pull (progress);
+  flatpak_progress_update_extra_data (progress, 200);
+  flatpak_progress_complete_extra_data_download (progress, 200, FALSE);
+  g_assert_cmpuint (count, ==, 5);
+  g_assert_cmpint (flatpak_progress_get_download_state (progress, &total), ==, FLATPAK_DOWNLOAD_FINISHED);
+
+  flatpak_progress_start_oci_pull (progress, TRUE);
   g_assert_cmpuint (flatpak_progress_get_bytes_transferred (progress), ==, 0);
   g_assert_cmpuint (flatpak_progress_get_transferred_extra_data_bytes (progress), ==, 0);
   g_assert_cmpuint (flatpak_progress_get_bytes_total (progress), ==, 0);
+  flatpak_progress_update_oci_pull (progress, 1000, 0, 4, 0);
+  g_assert_cmpint (flatpak_progress_get_download_state (progress, &total), ==, FLATPAK_DOWNLOAD_FINISHED);
+  g_assert_cmpuint (total, ==, 0);
+  flatpak_progress_init_extra_data (progress, 2, 300);
+  flatpak_progress_complete_extra_data_download (progress, 100, TRUE);
+  g_assert_cmpint (flatpak_progress_get_download_state (progress, &total), ==, FLATPAK_DOWNLOAD_KNOWN);
+  g_assert_cmpuint (total, ==, 200);
+  flatpak_progress_update_extra_data (progress, 50);
+  g_assert_cmpuint (flatpak_progress_get_transferred_extra_data_bytes (progress), ==, 50);
+}
+
+static void
+test_object_download_state (void)
+{
+  guint64 total;
+  int count = 0;
+  g_autoptr(FlatpakProgress) progress = flatpak_progress_new (progress_test_cb, &count);
+  g_auto(FlatpakMainContext) context = FLATKPAK_MAIN_CONTEXT_INIT;
+
+  flatpak_progress_init_main_context (progress, &context);
+  ostree_async_progress_set (context.ostree_progress,
+                             "requested", "u", 10u,
+                             "metadata-fetched", "u", 20u,
+                             NULL);
+  g_main_context_iteration (context.context, TRUE);
+  g_assert_cmpint (flatpak_progress_get_download_state (progress, &total), ==, FLATPAK_DOWNLOAD_UNKNOWN);
+
+  ostree_async_progress_set (context.ostree_progress,
+                             "fetched", "u", 2u,
+                             "bytes-transferred", "t", (guint64) 500,
+                             NULL);
+  g_main_context_iteration (context.context, TRUE);
+  g_assert_cmpuint (flatpak_progress_get_bytes_total (progress), ==, 2500);
+  g_assert_cmpint (flatpak_progress_get_download_state (progress, &total), ==, FLATPAK_DOWNLOAD_ESTIMATED);
+
+  ostree_async_progress_set_status (context.ostree_progress, "Complete");
+  g_main_context_iteration (context.context, TRUE);
+  g_assert_cmpint (flatpak_progress_get_download_state (progress, &total), ==, FLATPAK_DOWNLOAD_FINISHED);
 }
 
 int
@@ -1518,6 +1572,7 @@ main (int argc, char *argv[])
   g_test_add_func ("/common/string-escape", test_string_escape);
   g_test_add_func ("/common/validate-path-characters", test_validate_path_characters);
   g_test_add_func ("/common/progress-bytes-total", test_progress_bytes_total);
+  g_test_add_func ("/common/object-download-state", test_object_download_state);
 
   res = g_test_run ();
 

@@ -3175,6 +3175,7 @@ typedef struct
   gpointer               progress_user_data;
   guint64                total_size;
   guint64                previous_layers_size;
+  guint64                current_layer_downloaded;
   guint32                n_layers;
   guint32                pulled_layers;
 } FlatpakOciPullProgressData;
@@ -3185,6 +3186,7 @@ oci_layer_progress (guint64  downloaded_bytes,
 {
   FlatpakOciPullProgressData *progress_data = user_data;
 
+  progress_data->current_layer_downloaded = downloaded_bytes;
   if (progress_data->progress_cb)
     progress_data->progress_cb (progress_data->total_size, progress_data->previous_layers_size + downloaded_bytes,
                                 progress_data->n_layers, progress_data->pulled_layers,
@@ -3302,8 +3304,12 @@ flatpak_mirror_image_from_oci (FlatpakOciRegistry    *dst_registry,
             return FALSE;
         }
 
+      /* A blob already in the mirror, or copied from disk, had no transfer callback. */
+      progress_data.total_size -= delta_layer ? delta_layer->size : layer->size;
+      progress_data.total_size += progress_data.current_layer_downloaded;
+      progress_data.previous_layers_size += progress_data.current_layer_downloaded;
+      progress_data.current_layer_downloaded = 0;
       progress_data.pulled_layers++;
-      progress_data.previous_layers_size += delta_layer ? delta_layer->size : layer->size;
     }
 
   index = flatpak_oci_registry_load_index (dst_registry, NULL, NULL);
@@ -3603,4 +3609,3 @@ error:
   ostree_repo_abort_transaction (repo, cancellable, NULL);
   return NULL;
 }
-

@@ -121,6 +121,7 @@ struct _FlatpakProgress
   /* Flags */
   guint downloading_extra_data : 1;   /* whether extra-data files are being downloaded or not */
   guint caught_error           : 1;
+  guint oci_layers_complete    : 1;
   guint estimating             : 1;
   guint last_was_metadata      : 1;
   guint done                   : 1;
@@ -397,25 +398,33 @@ flatpak_progress_update_extra_data (FlatpakProgress *self,
 
 void
 flatpak_progress_complete_extra_data_download (FlatpakProgress *self,
-                                               guint64          download_size)
+                                               guint64          download_size,
+                                               gboolean         cached)
 {
   if (self == NULL)
     return;
 
   g_assert (self->outstanding_extra_data > 0);
 
-  self->extra_data_previous_dl += download_size;
+  if (cached)
+    self->total_extra_data_bytes -= MIN (download_size, self->total_extra_data_bytes);
+  else
+    self->extra_data_previous_dl += download_size;
   self->outstanding_extra_data--;
   update_status_progress_and_estimating (self);
+  if (self->outstanding_extra_data == 0)
+    self->callback (self->status, self->progress, self->estimating, self->user_data);
 }
 
 void
-flatpak_progress_start_oci_pull (FlatpakProgress *self)
+flatpak_progress_start_oci_pull (FlatpakProgress *self,
+                                 gboolean         local)
 {
   if (self == NULL)
     return;
 
   self->progress = 0;
+  self->oci_layers_complete = local;
   self->start_time = g_get_monotonic_time () - 2;
   self->outstanding_fetches = 0;
   self->outstanding_writes = 0;
@@ -442,6 +451,16 @@ flatpak_progress_start_oci_pull (FlatpakProgress *self)
   self->total_delta_superblocks = 0;
   self->caught_error = FALSE;
   update_status_progress_and_estimating (self);
+}
+
+void
+flatpak_progress_finish_oci_layers (FlatpakProgress *self)
+{
+  if (self == NULL || self->oci_layers_complete)
+    return;
+
+  self->oci_layers_complete = TRUE;
+  self->callback (self->status, self->progress, self->estimating, self->user_data);
 }
 
 void
@@ -500,6 +519,29 @@ guint64
 flatpak_progress_get_bytes_total (FlatpakProgress *self)
 {
   return self->bytes_total;
+}
+
+FlatpakDownloadState
+flatpak_progress_get_download_state (FlatpakProgress *self,
+                                     guint64         *total)
+{
+  /* Once the layers are available, only extra data remains to download. */
+  *total = self->oci_layers_complete ? self->bytes_transferred + self->total_extra_data_bytes : self->bytes_total;
+  if (self->outstanding_extra_data == 0 &&
+      (self->oci_layers_complete || *self->ostree_status || self->total_extra_data > 0))
+    return FLATPAK_DOWNLOAD_FINISHED;
+
+  if (*total == 0 || *total < self->bytes_transferred + self->transferred_extra_data_bytes)
+    return FLATPAK_DOWNLOAD_UNKNOWN;
+
+  if (self->total_delta_parts > 0)
+    return FLATPAK_DOWNLOAD_KNOWN;
+
+  /* Without any samples, the average object size is just a placeholder. */
+  if (self->fetched == 0)
+    return FLATPAK_DOWNLOAD_UNKNOWN;
+
+  return FLATPAK_DOWNLOAD_ESTIMATED;
 }
 
 guint64

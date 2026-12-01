@@ -23,6 +23,10 @@
 
 #include "flatpak-transaction.h"
 #include "flatpak-ref-utils-private.h"
+#include "flatpak-progress-private.h"
+
+FlatpakDownloadState flatpak_transaction_progress_get_download_state (FlatpakTransactionProgress *self,
+                                                                      guint64                    *total);
 
 FlatpakRemoteState *flatpak_transaction_ensure_remote_state (FlatpakTransaction             *self,
                                                              FlatpakTransactionOperationType kind,
