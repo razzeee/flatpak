@@ -50,7 +50,7 @@ struct _FlatpakCliTransaction
   int                  rows;
   int                  cols;
   int                  table_width;
-  int                  table_height;
+  size_t               table_height;
 
   int                  n_ops;
   int                  op;
@@ -200,38 +200,34 @@ install_authenticator (FlatpakTransaction            *old_transaction,
 }
 
 static gboolean
-redraw (FlatpakCliTransaction *self)
+redraw_at_width (FlatpakCliTransaction *self, int columns)
 {
   g_autoptr(GString) frame = NULL;
-  int top;
   int row;
   int current_row;
   int current_col;
-  int skip;
+  size_t skip;
 
-  /* We may have resized and thus repositioned the cursor since last redraw */
-  flatpak_get_window_size (&self->rows, &self->cols);
-  if (flatpak_get_cursor_pos (&current_row, &current_col))
+  if (flatpak_get_cursor_pos (&current_row, &current_col) && current_row > 0)
     {
       /* We're currently displaying the last row of the table, extept the
          very first time where the user pressed return for the prompt causing us
          to scroll down one extra row */
-      top = current_row - self->table_height + 1;
-      if (top > 0)
+      if (self->table_height <= (size_t) current_row)
         {
-          row = top;
+          row = current_row - (int) MAX (self->table_height, 1) + 1;
           skip = 0;
         }
       else
         {
           row = 1;
-          skip = 1 - top;
+          skip = self->table_height - current_row;
         }
 
       frame = g_string_new (FLATPAK_ANSI_SYNC_START);
       g_string_append_printf (frame, FLATPAK_ANSI_ROW_N FLATPAK_ANSI_CLEAR, row);
       // we update table_height and end_row here, since we might have added to the table
-      flatpak_table_printer_print_full_to_string (self->printer, skip, self->cols,
+      flatpak_table_printer_print_full_to_string (self->printer, skip, columns,
                                                   &self->table_height, &self->table_width,
                                                   frame);
       g_string_append (frame, FLATPAK_ANSI_SYNC_END);
@@ -240,6 +236,13 @@ redraw (FlatpakCliTransaction *self)
       return TRUE;
     }
   return FALSE;
+}
+
+static gboolean
+redraw (FlatpakCliTransaction *self)
+{
+  flatpak_get_window_size (&self->rows, &self->cols);
+  return redraw_at_width (self, self->cols);
 }
 
 static void
@@ -278,7 +281,8 @@ progress_changed_cb (FlatpakTransactionProgress *progress,
   g_autoptr(FlatpakTransactionOperation) op = flatpak_transaction_get_current_operation (self);
   g_autoptr(GString) str = g_string_new ("");
   int i;
-  int n_full, partial;
+  int n_full;
+  size_t partial;
   g_autofree char *speed = NULL;
   int bar_length;
   const char *partial_blocks[] = {
@@ -294,6 +298,9 @@ progress_changed_cb (FlatpakTransactionProgress *progress,
   const char *full_block = "█";
 
   guint percent = flatpak_transaction_progress_get_progress (progress);
+  /* Download progress percentage, use the appropriate
+    percent format for your language */
+  g_autofree char *percentage = g_strdup_printf (_("%3d%%"), (int) percent);
   guint64 start_time = flatpak_transaction_progress_get_start_time (progress);
   guint64 elapsed_time = (g_get_monotonic_time () - start_time) / G_USEC_PER_SEC;
   guint64 transferred = flatpak_transaction_progress_get_bytes_transferred (progress);
@@ -309,17 +316,16 @@ progress_changed_cb (FlatpakTransactionProgress *progress,
                                                   flatpak_transaction_progress_get_is_estimating (progress));
       /* Formatted size/remaining time in seconds */
       speed = g_strdup_printf (_("%s/s%s%s"), formatted_bytes_sec, remaining ? "  " : "", remaining ? remaining : "");
-      cli->speed_len = MAX (cli->speed_len, strlen (speed) + 2);
+      cli->speed_len = MAX (cli->speed_len, cell_width (speed) + 2);
     }
 
   spin_op_progress (cli, op);
 
-  bar_length = MIN (20, cli->table_width - (strlen (cli->progress_msg) + 6 + cli->speed_len));
+  flatpak_get_window_size (&cli->rows, &cli->cols);
+  bar_length = progress_bar_length (cli->cols, cli->table_width, cli->progress_msg, percentage, cli->speed_len);
 
   n_full = (bar_length * percent) / 100;
   partial = (((bar_length * percent) % 100) * G_N_ELEMENTS (partial_blocks)) / 100;
-  /* The above should guarantee this: */
-  g_assert (partial >= 0);
   g_assert (partial < G_N_ELEMENTS (partial_blocks));
 
   g_string_append (str, cli->progress_msg);
@@ -344,9 +350,7 @@ progress_changed_cb (FlatpakTransactionProgress *progress,
     g_string_append (str, " ");
 
   g_string_append (str, " ");
-  /* Download progress percentage, use the appropriate
-    percent format for your language */
-  g_string_append_printf (str, _("%3d%%"), percent);
+  g_string_append (str, percentage);
 
   if (speed)
     g_string_append_printf (str, "  %s", speed);
@@ -369,7 +373,7 @@ progress_changed_cb (FlatpakTransactionProgress *progress,
           row = GPOINTER_TO_INT (g_object_get_data (G_OBJECT (op), "row"));
           flatpak_table_printer_set_decimal_cell (cli->printer, row, cli->download_col, text);
         }
-      if (!redraw (cli))
+      if (!redraw_at_width (cli, cli->cols))
         g_print ("\r%s", str->str); /* redraw failed, just update the progress */
       flatpak_pty_set_progress (percent);
     }
@@ -1209,7 +1213,6 @@ print_permissions (FlatpakCliTransaction *self,
   int n_permission_cols;
   int i, j;
   int rows, cols;
-  int table_rows, table_cols;
   const char *on = "";
   const char *off = "";
 
@@ -1297,7 +1300,7 @@ print_permissions (FlatpakCliTransaction *self,
   for (i = 0; i < n_permission_cols; i++)
     flatpak_table_printer_set_column_expand (printer, i, TRUE);
 
-  flatpak_table_printer_print_full (printer, 0, cols, &table_rows, &table_cols);
+  flatpak_table_printer_print_full (printer, 0, cols, NULL, NULL);
 
   g_print ("\n\n");
 
