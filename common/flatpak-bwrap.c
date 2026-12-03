@@ -170,10 +170,10 @@ void
 flatpak_bwrap_add_args (FlatpakBwrap *bwrap, ...)
 {
   va_list args;
-  const gchar *arg;
+  const char *arg;
 
   va_start (args, bwrap);
-  while ((arg = va_arg (args, const gchar *)))
+  while ((arg = va_arg (args, const char *)))
     flatpak_bwrap_add_arg (bwrap, arg);
   va_end (args);
 }
@@ -181,14 +181,9 @@ flatpak_bwrap_add_args (FlatpakBwrap *bwrap, ...)
 void
 flatpak_bwrap_append_argsv (FlatpakBwrap *bwrap,
                             char        **args,
-                            int           len)
+                            size_t        len)
 {
-  int i;
-
-  if (len < 0)
-    len = g_strv_length (args);
-
-  for (i = 0; i < len; i++)
+  for (size_t i = 0; i < len; i++)
     g_ptr_array_add (bwrap->argv, g_strdup (args[i]));
 }
 
@@ -364,25 +359,24 @@ flatpak_bwrap_envp_to_args (FlatpakBwrap *bwrap)
 
 gboolean
 flatpak_bwrap_bundle_args (FlatpakBwrap *bwrap,
-                           int           start,
-                           int           end,
+                           size_t        start,
                            gboolean      one_arg,
                            GError      **error)
 {
-  g_autofree gchar *data = NULL;
-  gchar *ptr;
-  gint i;
+  g_autofree char *data = NULL;
+  char *ptr;
+  size_t end = bwrap->argv->len;
+  size_t i;
   gsize data_len = 0;
   int fd;
   g_auto(GLnxTmpfile) args_tmpf  = { 0, };
 
-  if (end == -1)
-    end = bwrap->argv->len;
+  g_return_val_if_fail (start <= end, FALSE);
 
   for (i = start; i < end; i++)
     data_len +=  strlen (bwrap->argv->pdata[i]) + 1;
 
-  data = g_new (gchar, data_len);
+  data = g_new (char, data_len);
   ptr = data;
   for (i = start; i < end; i++)
     ptr = g_stpcpy (ptr, bwrap->argv->pdata[i]) + 1;
@@ -412,12 +406,12 @@ flatpak_bwrap_bundle_args (FlatpakBwrap *bwrap,
   g_ptr_array_remove_range (bwrap->argv, start, end - start);
   if (one_arg)
     {
-      g_ptr_array_insert (bwrap->argv, start, g_strdup_printf ("--args=%d", fd));
+      g_ptr_array_add (bwrap->argv, g_strdup_printf ("--args=%d", fd));
     }
   else
     {
-      g_ptr_array_insert (bwrap->argv, start, g_strdup ("--args"));
-      g_ptr_array_insert (bwrap->argv, start + 1, g_strdup_printf ("%d", fd));
+      g_ptr_array_add (bwrap->argv, g_strdup ("--args"));
+      g_ptr_array_add (bwrap->argv, g_strdup_printf ("%d", fd));
     }
 
   return TRUE;
@@ -513,7 +507,7 @@ void
 flatpak_bwrap_child_setup (GArray *fd_array,
                            gboolean close_fd_workaround)
 {
-  int i;
+  size_t i;
 
   /* If possible, start a new process group for the child.
    * This avoids a sandboxed process being able to call kill (0, SIGNAL)
