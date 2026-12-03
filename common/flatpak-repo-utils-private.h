@@ -162,9 +162,33 @@ GVariant *flatpak_repo_load_digested_summary (OstreeRepo *repo,
                                               const char *digest,
                                               GError    **error);
 
+char *flatpak_summary_digest (GBytes *bytes);
 GBytes *flatpak_summary_apply_diff (GBytes *old,
                                     GBytes *diff,
                                     GError **error);
+
+#define FLATPAK_SUMMARY_DIFF_KIND_SHIFT 28
+#define FLATPAK_SUMMARY_DIFF_LENGTH_MASK ((1U << FLATPAK_SUMMARY_DIFF_KIND_SHIFT) - 1)
+
+typedef enum {
+  DIFF_OP_KIND_REUSE_OLD,
+  DIFF_OP_KIND_SKIP_OLD,
+  DIFF_OP_KIND_DATA,
+} DiffOpKind;
+
+typedef struct {
+  DiffOpKind kind;
+  gsize size;
+} DiffOp;
+
+GBytes *flatpak_summary_diff_encode (GArray *ops, GArray *payload, GError **error);
+
+/* Older GLib rounds GByteArray allocations to a power of two in a guint. */
+static inline gboolean
+flatpak_summary_diff_output_fits (size_t output_size, size_t additional_bytes)
+{
+  return output_size <= G_MAXINT32 && additional_bytes <= G_MAXINT32 - output_size;
+}
 
 typedef enum
 {

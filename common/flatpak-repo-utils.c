@@ -752,6 +752,37 @@ flatpak_repo_load_digested_summary (OstreeRepo *repo,
   return g_variant_ref_sink (g_variant_new_from_bytes (OSTREE_SUMMARY_GVARIANT_FORMAT, bytes, TRUE));
 }
 
+char *
+flatpak_summary_digest (GBytes *bytes)
+{
+  g_autoptr(GChecksum) checksum = g_checksum_new (G_CHECKSUM_SHA256);
+  size_t remaining;
+  const unsigned char *data = g_bytes_get_data (bytes, &remaining);
+
+  /* Older GLib SHA-256 implementations count at most one carry per update. */
+  while (remaining > 0)
+    {
+      size_t chunk = MIN (remaining, (size_t) G_MAXINT32);
+      g_checksum_update (checksum, data, chunk);
+      data += chunk;
+      remaining -= chunk;
+    }
+
+  return g_strdup (g_checksum_get_string (checksum));
+}
+
+static char *
+summary_index_digest (GVariant *index)
+{
+  g_autoptr(GBytes) bytes = NULL;
+
+  if (index == NULL)
+    return NULL;
+
+  bytes = g_variant_get_data_as_bytes (index);
+  return flatpak_summary_digest (bytes);
+}
+
 static char *
 flatpak_repo_save_digested_summary (OstreeRepo   *repo,
                                     const char   *name,
@@ -773,9 +804,8 @@ flatpak_repo_save_digested_summary (OstreeRepo   *repo,
                                error))
     return NULL;
 
-  digest = g_compute_checksum_for_data (G_CHECKSUM_SHA256,
-                                        g_variant_get_data (summary),
-                                        g_variant_get_size (summary));
+  data = g_variant_get_data_as_bytes (summary);
+  digest = flatpak_summary_digest (data);
   filename = g_strconcat (digest, ".gz", NULL);
 
   path = g_build_filename ("summaries", filename, NULL);
@@ -788,7 +818,6 @@ flatpak_repo_save_digested_summary (OstreeRepo   *repo,
       return g_steal_pointer (&digest);
     }
 
-  data = g_variant_get_data_as_bytes (summary);
   compressed_data = flatpak_zlib_compress_bytes (data, -1, error);
   if (compressed_data == NULL)
     return NULL;
@@ -1243,20 +1272,9 @@ _ostree_repo_static_delta_superblock_digest (OstreeRepo    *repo,
                                   FALSE, g_free, data);
 }
 
-typedef enum {
-  DIFF_OP_KIND_RESUSE_OLD,
-  DIFF_OP_KIND_SKIP_OLD,
-  DIFF_OP_KIND_DATA,
-} DiffOpKind;
-
 typedef struct {
-  DiffOpKind kind;
-  gsize size;
-} DiffOp;
-
-typedef struct {
-  const guchar *old_data;
-  const guchar *new_data;
+  const unsigned char *old_data;
+  const unsigned char *new_data;
 
   GArray *ops;
   GArray *data;
@@ -1322,7 +1340,7 @@ diff_emit_reuse (DiffData *data,
   if (size == 0)
     return;
 
-  op = diff_ensure_op (data, DIFF_OP_KIND_RESUSE_OLD);
+  op = diff_ensure_op (data, DIFF_OP_KIND_REUSE_OLD);
   op->size += size;
 }
 
@@ -1342,7 +1360,7 @@ diff_emit_skip (DiffData *data,
 static void
 diff_emit_data (DiffData *data,
                 gsize size,
-                const guchar *new_data)
+                const unsigned char *new_data)
 {
   DiffOp *op;
 
@@ -1355,8 +1373,8 @@ diff_emit_data (DiffData *data,
   g_array_append_vals (data->data, new_data, size);
 }
 
-static GBytes *
-diff_encode (DiffData *data, GError **error)
+GBytes *
+flatpak_summary_diff_encode (GArray *ops, GArray *payload, GError **error)
 {
   g_autoptr(GOutputStream) mem = g_memory_output_stream_new_resizable ();
   g_autoptr(GDataOutputStream) out = g_data_output_stream_new (mem);
@@ -1374,29 +1392,27 @@ diff_encode (DiffData *data, GError **error)
   if (!g_data_output_stream_put_uint32 (out, 0, NULL, error))
     return NULL;
 
-  for (gsize i = 0; i < data->ops->len; i++)
+  for (gsize i = 0; i < ops->len; i++)
     {
-      DiffOp *op = &g_array_index (data->ops, DiffOp, i);
+      DiffOp *op = &g_array_index (ops, DiffOp, i);
       gsize size = op->size;
 
       while (size > 0)
         {
-          /* We leave a nibble at the top for the op */
-          guint32 opdata = (guint64)size & 0x0fffffff;
-          size -= opdata;
-
-          opdata = opdata | ((0xf & op->kind) << 28);
+          uint32_t chunk = MIN (size, FLATPAK_SUMMARY_DIFF_LENGTH_MASK);
+          uint32_t opdata = chunk | ((uint32_t) op->kind << FLATPAK_SUMMARY_DIFF_KIND_SHIFT);
 
           if (!g_data_output_stream_put_uint32 (out, opdata, NULL, error))
             return NULL;
+          size -= chunk;
           ops_count++;
         }
     }
 
   /* Then add the data */
-  if (data->data->len > 0 &&
+  if (payload->len > 0 &&
       !g_output_stream_write_all (G_OUTPUT_STREAM (out),
-                                  data->data->data, data->data->len,
+                                  payload->data, payload->len,
                                   NULL, NULL, error))
     return NULL;
 
@@ -1485,14 +1501,14 @@ flatpak_summary_apply_diff (GBytes *old,
                             GError **error)
 {
   g_autoptr(GBytes) uncompressed = NULL;
-  const guchar *diffdata;
+  const unsigned char *diffdata;
   gsize diff_size;
-  guint32 *ops;
-  guint32 n_ops;
+  const uint32_t *ops;
+  uint32_t n_ops;
   gsize data_offset;
   gsize data_size;
-  const guchar *data;
-  const guchar *old_data = g_bytes_get_data (old, NULL);
+  const unsigned char *data;
+  const unsigned char *old_data = g_bytes_get_data (old, NULL);
   gsize old_size = g_bytes_get_size (old);
   g_autoptr(GByteArray) res = g_byte_array_new ();
 
@@ -1513,32 +1529,28 @@ flatpak_summary_apply_diff (GBytes *old,
       return NULL;
     }
 
-  n_ops = GUINT32_FROM_LE (*(guint32 *)(diffdata+4));
-  ops = (guint32 *)(diffdata+8);
-
-  data_offset = 4 + 4 + 4 * n_ops;
-
-  /* All ops must fit in diff, and avoid wrapping the multiply */
-  if (data_offset > diff_size ||
-      (data_offset - 4 - 4) / 4 != n_ops)
+  n_ops = GUINT32_FROM_LE (*(const uint32_t *)(diffdata + 4));
+  if (n_ops > (diff_size - 8) / sizeof *ops)
     {
       flatpak_fail (error, "Invalid summary diff");
       return NULL;
     }
 
+  ops = (const uint32_t *)(diffdata + 8);
+  data_offset = 8 + (gsize) n_ops * sizeof *ops;
   data = diffdata + data_offset;
   data_size = diff_size - data_offset;
 
   for (gsize i = 0; i < n_ops; i++)
     {
-      guint32 opdata = GUINT32_FROM_LE (ops[i]);
-      guint32 kind = (opdata & 0xf0000000) >> 28;
-      guint32 size = opdata & 0x0fffffff;
+      uint32_t opdata = GUINT32_FROM_LE (ops[i]);
+      uint32_t kind = opdata >> FLATPAK_SUMMARY_DIFF_KIND_SHIFT;
+      uint32_t size = opdata & FLATPAK_SUMMARY_DIFF_LENGTH_MASK;
 
       switch (kind)
         {
-        case DIFF_OP_KIND_RESUSE_OLD:
-          if (size > old_size)
+        case DIFF_OP_KIND_REUSE_OLD:
+          if (size > old_size || !flatpak_summary_diff_output_fits (res->len, size))
             {
               flatpak_fail (error, "Invalid summary diff");
               return NULL;
@@ -1557,7 +1569,7 @@ flatpak_summary_apply_diff (GBytes *old,
           old_size -= size;
           break;
         case DIFF_OP_KIND_DATA:
-          if (size > data_size)
+          if (size > data_size || !flatpak_summary_diff_output_fits (res->len, size))
             {
               flatpak_fail (error, "Invalid summary diff");
               return NULL;
@@ -1584,11 +1596,12 @@ flatpak_summary_generate_diff (GVariant *old_v,
   VarSummaryRef new, old;
   VarRefMapRef new_refs, old_refs;
   gsize new_len, old_len;
-  int new_i, old_i;
+  size_t new_i, old_i;
   g_autoptr(GArray) ops = g_array_new (FALSE, TRUE, sizeof (DiffOp));
   g_autoptr(GArray) data_bytes = g_array_new (FALSE, TRUE, 1);
   g_autoptr(GBytes) diff_uncompressed = NULL;
   g_autoptr(GBytes) diff_compressed = NULL;
+
   DiffData data = {
     g_variant_get_data (old_v),
     g_variant_get_data (new_v),
@@ -1619,8 +1632,8 @@ flatpak_summary_generate_diff (GVariant *old_v,
         {
           /* same ref */
           diff_consume_block (&data,
-                              (const guchar *)old_entry.base - (const guchar *)old.base, old_entry.size,
-                              (const guchar *)new_entry.base - (const guchar *)new.base, new_entry.size);
+                              (const unsigned char *) old_entry.base - (const unsigned char *) old.base, old_entry.size,
+                              (const unsigned char *) new_entry.base - (const unsigned char *) new.base, new_entry.size);
           old_i++;
           new_i++;
         }
@@ -1629,14 +1642,14 @@ flatpak_summary_generate_diff (GVariant *old_v,
           /* new added */
           diff_consume_block (&data,
                               -1, 0,
-                              (const guchar *)new_entry.base - (const guchar *)new.base, new_entry.size);
+                              (const unsigned char *) new_entry.base - (const unsigned char *) new.base, new_entry.size);
           new_i++;
         }
       else
         {
           /* old removed */
           diff_consume_block (&data,
-                              (const guchar *)old_entry.base - (const guchar *)old.base, old_entry.size,
+                              (const unsigned char *) old_entry.base - (const unsigned char *) old.base, old_entry.size,
                               -1, 0);
           old_i++;
         }
@@ -1647,7 +1660,7 @@ flatpak_summary_generate_diff (GVariant *old_v,
                        data.last_old_offset, old.size - data.last_old_offset,
                        data.last_new_offset, new.size - data.last_new_offset);
 
-  diff_uncompressed = diff_encode (&data, error);
+  diff_uncompressed = flatpak_summary_diff_encode (ops, data_bytes, error);
   if (diff_uncompressed == NULL)
     return NULL;
 
@@ -2168,7 +2181,7 @@ generate_summary_index (OstreeRepo   *repo,
       if  (subsummary_content == NULL)
         return NULL;  /* This really should always be there as we're supposed to index it */
 
-      if (old_index_v)
+      if (old_index_v && flatpak_summary_diff_output_fits (0, g_variant_get_size (subsummary_content)))
         {
           VarSummaryIndexRef old_index = var_summary_index_from_gvariant (old_index_v);
           VarSummaryIndexSubsummariesRef old_subsummaries = var_summary_index_get_subsummaries (old_index);
@@ -2477,14 +2490,8 @@ flatpak_repo_update (OstreeRepo   *repo,
         return FALSE;
     }
 
-  if (summary_index)
-    index_digest = g_compute_checksum_for_data (G_CHECKSUM_SHA256,
-                                                g_variant_get_data (summary_index),
-                                                g_variant_get_size (summary_index));
-  if (old_index)
-    old_index_digest = g_compute_checksum_for_data (G_CHECKSUM_SHA256,
-                                                    g_variant_get_data (old_index),
-                                                    g_variant_get_size (old_index));
+  index_digest = summary_index_digest (summary_index);
+  old_index_digest = summary_index_digest (old_index);
 
   /* Release the memory-mapped summary index file before replacing it,
      to avoid failure on filesystems like cifs */
