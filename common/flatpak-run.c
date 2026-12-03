@@ -2723,14 +2723,13 @@ add_rest_args (FlatpakBwrap   *bwrap,
                gboolean        file_forwarding,
                gboolean        document_portal_available,
                char           *args[],
-               int             n_args,
+               size_t          n_args,
                GError        **error)
 {
   g_autoptr(AutoXdpDbusDocuments) documents = NULL;
   gboolean forwarding = FALSE;
   gboolean forwarding_uri = FALSE;
   gboolean can_forward = TRUE;
-  int i;
 
   if (file_forwarding && !document_portal_available)
     {
@@ -2753,7 +2752,7 @@ add_rest_args (FlatpakBwrap   *bwrap,
         }
     }
 
-  for (i = 0; i < n_args; i++)
+  for (size_t i = 0; i < n_args; i++)
     {
       g_autoptr(GFile) file = NULL;
 
@@ -2981,7 +2980,7 @@ regenerate_ld_cache (GPtrArray    *base_argv_array,
   flatpak_bwrap_sort_envp (bwrap);
   flatpak_bwrap_envp_to_args (bwrap);
 
-  if (!flatpak_bwrap_bundle_args (bwrap, 1, -1, FALSE, error))
+  if (!flatpak_bwrap_bundle_args (bwrap, 1, FALSE, error))
     return -1;
 
   flatpak_bwrap_add_args (bwrap,
@@ -3225,6 +3224,24 @@ finalize_instance_dir (const char *instance_id,
     }
 }
 
+static gboolean
+add_fd_bind_args (FlatpakBwrap *bwrap,
+                  GArray       *fds,
+                  const char   *option,
+                  GError      **error)
+{
+  for (size_t i = 0; fds != NULL && i < fds->len; i++)
+    {
+      int fd = g_array_index (fds, int, i);
+      g_autofree char *path = flatpak_get_path_for_fd (fd, error);
+
+      if (path == NULL || !flatpak_bwrap_add_args_data_fd_dup (bwrap, option, fd, path, error))
+        return FALSE;
+    }
+
+  return TRUE;
+}
+
 gboolean
 flatpak_run_app (FlatpakDecomposed   *app_ref,
                  FlatpakDeploy       *app_deploy,
@@ -3238,7 +3255,7 @@ flatpak_run_app (FlatpakDecomposed   *app_ref,
                  const char          *cwd,
                  const char          *custom_command,
                  char                *args[],
-                 int                  n_args,
+                 size_t               n_args,
                  int                  instance_id_fd_arg,
                  const char * const  *run_environ,
                  char               **instance_dir_out,
@@ -3257,7 +3274,6 @@ flatpak_run_app (FlatpakDecomposed   *app_ref,
   g_autoptr(FlatpakBwrap) bwrap = NULL;
   const char *command = "/bin/sh";
   g_autoptr(GError) my_error = NULL;
-  int i;
   g_autoptr(GPtrArray) previous_app_id_dirs = NULL;
   g_autofree char *app_id = NULL;
   g_autofree char *app_arch = NULL;
@@ -3464,13 +3480,13 @@ flatpak_run_app (FlatpakDecomposed   *app_ref,
        * actually be a symlink for other reasons. Imagine for instance that you want to put the
        * steam games somewhere else so you leave the app dir as a symlink to /mnt/steam.
        */
-      for (i = len - 1; i >= 0; i--)
+      for (size_t i = len; i > 0; i--)
         {
           g_autoptr(GFile) previous_app_id_dir = NULL;
           g_autoptr(GFileInfo) previous_app_id_dir_info = NULL;
           g_autoptr(GError) local_error = NULL;
 
-          previous_app_id_dir = flatpak_get_data_dir (previous_ids[i]);
+          previous_app_id_dir = flatpak_get_data_dir (previous_ids[i - 1]);
           previous_app_id_dir_info = g_file_query_info (previous_app_id_dir,
                                                         G_FILE_ATTRIBUTE_STANDARD_IS_SYMLINK ","
                                                         G_FILE_ATTRIBUTE_STANDARD_SYMLINK_TARGET,
@@ -3839,39 +3855,9 @@ flatpak_run_app (FlatpakDecomposed   *app_ref,
                           "--symlink", "/usr/lib/debug/source", "/run/build-runtime",
                           NULL);
 
-  for (i = 0; bind_fds && i < bind_fds->len; i++)
-    {
-      int fd = g_array_index (bind_fds, int, i);
-      g_autofree char *path = NULL;
-
-      /* We get the path the fd refers to, to determine to mount point
-       * destination inside the sandbox */
-      path = flatpak_get_path_for_fd (fd, error);
-      if (!path)
-        return FALSE;
-
-      if (!flatpak_bwrap_add_args_data_fd_dup (bwrap,
-                                               "--bind-fd", fd, path,
-                                               error))
-        return FALSE;
-    }
-
-  for (i = 0; ro_bind_fds && i < ro_bind_fds->len; i++)
-    {
-      int fd = g_array_index (ro_bind_fds, int, i);
-      g_autofree char *path = NULL;
-
-      /* We get the path the fd refers to, to determine to mount point
-       * destination inside the sandbox */
-      path = flatpak_get_path_for_fd (fd, error);
-      if (!path)
-        return FALSE;
-
-      if (!flatpak_bwrap_add_args_data_fd_dup (bwrap,
-                                               "--ro-bind-fd", fd, path,
-                                               error))
-        return FALSE;
-    }
+  if (!add_fd_bind_args (bwrap, bind_fds, "--bind-fd", error) ||
+      !add_fd_bind_args (bwrap, ro_bind_fds, "--ro-bind-fd", error))
+    return FALSE;
 
   if (cwd)
     flatpak_bwrap_add_args (bwrap, "--chdir", cwd, NULL);
@@ -3928,7 +3914,7 @@ flatpak_run_app (FlatpakDecomposed   *app_ref,
   flatpak_bwrap_sort_envp (bwrap);
   flatpak_bwrap_envp_to_args (bwrap);
 
-  if (!flatpak_bwrap_bundle_args (bwrap, 1, -1, FALSE, error))
+  if (!flatpak_bwrap_bundle_args (bwrap, 1, FALSE, error))
     return FALSE;
 
   flatpak_bwrap_add_args (bwrap, "--", command, NULL);
