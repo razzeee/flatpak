@@ -264,4 +264,21 @@ assert_not_file_has_content httpd-log summaries/${OLD_ACTIVE_SUBSET}-${ACTIVE_SU
 
 ok subsummary fetching and caching
 
+$FLATPAK build-update-repo ${GPGARGS} --no-update-appstream repos/test >&2
+index_digest=$(sha256 < repos/test/summary.idx)
+corrected_sig="repos/test/summaries/${index_digest}.idx.sig"
+obsolete_sig="repos/test/summaries/$(printf '%064d' 0).idx.sig"
+cp "$corrected_sig" expected.sig
+cp "$corrected_sig" "$obsolete_sig"
+chmod 000 "$obsolete_sig"
+printf 'stale' > repos/test/summary.idx.sig
+$FLATPAK build-update-repo --title="Next signed index" ${GPGARGS} --no-update-appstream repos/test >&2
+assert_not_streq "$(sha256 < repos/test/summary.idx)" "$index_digest"
+assert_not_has_file "$obsolete_sig"
+cmp expected.sig "$corrected_sig"
+$FLATPAK build-update-repo --no-update-appstream repos/test >&2
+assert_not_has_file "$corrected_sig"
+
+ok "keep the previous digest-named signature after an interrupted update"
+
 done_testing
