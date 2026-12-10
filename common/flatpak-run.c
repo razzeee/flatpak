@@ -64,7 +64,6 @@
 #include "flatpak-dir-private.h"
 #include "flatpak-dir-utils-private.h"
 #include "flatpak-instance-private.h"
-#include "flatpak-systemd-dbus-generated.h"
 #include "flatpak-document-dbus-generated.h"
 #include "flatpak-error.h"
 #include "session-helper/flatpak-session-helper.h"
@@ -926,18 +925,26 @@ flatpak_ensure_data_dir (GFile        *app_id_dir,
 
 struct JobData
 {
-  char      *job;
-  GMainLoop *main_loop;
+  const char *job;
+  GMainLoop  *main_loop;
 };
 
 static void
-job_removed_cb (SystemdManager *manager,
-                guint32         id,
-                char           *job,
-                char           *unit,
-                char           *result,
-                struct JobData *data)
+job_removed_cb (GDBusConnection *connection,
+                const char      *sender_name,
+                const char      *object_path,
+                const char      *interface_name,
+                const char      *signal_name,
+                GVariant        *parameters,
+                gpointer         user_data)
 {
+  struct JobData *data = user_data;
+  const char *job;
+
+  if (!g_variant_is_of_type (parameters, G_VARIANT_TYPE ("(uoss)")))
+    return;
+
+  g_variant_get_child (parameters, 1, "&o", &job);
   if (strcmp (job, data->job) == 0)
     g_main_loop_quit (data->main_loop);
 }
@@ -959,9 +966,9 @@ systemd_unit_name_escape (const gchar *in)
 }
 
 gboolean
-flatpak_run_in_transient_unit (const char  *app_id,
-                               const char  *instance_id,
-                               GError     **error)
+flatpak_run_in_transient_unit (const char *app_id,
+                               const char *instance_id,
+                               GError    **error)
 {
   g_autoptr(GDBusConnection) conn = NULL;
   g_autofree char *path = NULL;
@@ -969,16 +976,15 @@ flatpak_run_in_transient_unit (const char  *app_id,
   g_autofree char *name = NULL;
   g_autofree char *app_id_escaped = NULL;
   g_autofree char *instance_id_escaped = NULL;
-  g_autofree char *job = NULL;
-  SystemdManager *manager = NULL;
+  g_autoptr(GVariant) reply = NULL;
   GVariantBuilder builder;
-  GVariant *properties = NULL;
-  GVariant *aux = NULL;
-  guint32 pid;
-  GMainLoop *main_loop = NULL;
-  struct JobData data;
-  gboolean res = FALSE;
+  uint32_t pid = getpid ();
   g_autoptr(GMainContextPopDefault) main_context = NULL;
+  g_autoptr(GMainLoop) main_loop = NULL;
+  struct JobData data = { 0 };
+  guint subscription;
+  const char *object_path = "/org/freedesktop/systemd1";
+  const char *interface = "org.freedesktop.systemd1.Manager";
 
   g_return_val_if_fail (app_id != NULL, FALSE);
   g_return_val_if_fail (instance_id != NULL, FALSE);
@@ -999,15 +1005,7 @@ flatpak_run_in_transient_unit (const char  *app_id,
                                                  NULL,
                                                  NULL, error);
   if (!conn)
-    goto out;
-
-  manager = systemd_manager_proxy_new_sync (conn,
-                                            G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES,
-                                            NULL,
-                                            "/org/freedesktop/systemd1",
-                                            NULL, error);
-  if (!manager)
-    goto out;
+    return FALSE;
 
   app_id_escaped = systemd_unit_name_escape (app_id);
   instance_id_escaped = systemd_unit_name_escape (instance_id);
@@ -1017,41 +1015,29 @@ flatpak_run_in_transient_unit (const char  *app_id,
 
   g_variant_builder_init (&builder, G_VARIANT_TYPE ("a(sv)"));
 
-  pid = getpid ();
   g_variant_builder_add (&builder, "(sv)",
                          "PIDs",
                          g_variant_new_fixed_array (G_VARIANT_TYPE ("u"),
-                                                    &pid, 1, sizeof (guint32)));
+                                                    &pid, 1, sizeof (pid)));
 
-  properties = g_variant_builder_end (&builder);
-
-  aux = g_variant_new_array (G_VARIANT_TYPE ("(sa(sv))"), NULL, 0);
-
-  if (!systemd_manager_call_start_transient_unit_sync (manager,
-                                                       name,
-                                                       "fail",
-                                                       properties,
-                                                       aux,
-                                                       &job,
-                                                       NULL,
-                                                       error))
-    goto out;
-
-  data.job = job;
+  /* The signal can arrive before the synchronous call returns. Dispatch it
+   * on our private context once we have the job path from the reply. */
   data.main_loop = main_loop;
-  g_signal_connect (manager, "job-removed", G_CALLBACK (job_removed_cb), &data);
+  subscription = g_dbus_connection_signal_subscribe (conn, NULL, interface, "JobRemoved",
+                                                     object_path, NULL, G_DBUS_SIGNAL_FLAGS_NONE,
+                                                     job_removed_cb, &data, NULL);
+  reply = g_dbus_connection_call_sync (conn, NULL, object_path, interface, "StartTransientUnit",
+                                       g_variant_new ("(ssa(sv)a(sa(sv)))", name, "fail", &builder, NULL),
+                                       G_VARIANT_TYPE ("(o)"), G_DBUS_CALL_FLAGS_NONE,
+                                       -1, NULL, error);
+  if (reply != NULL)
+    {
+      g_variant_get (reply, "(&o)", &data.job);
+      g_main_loop_run (main_loop);
+    }
 
-  g_main_loop_run (main_loop);
-
-  res = TRUE;
-
-out:
-  if (main_loop)
-    g_main_loop_unref (main_loop);
-  if (manager)
-    g_object_unref (manager);
-
-  return res;
+  g_dbus_connection_signal_unsubscribe (conn, subscription);
+  return reply != NULL;
 }
 
 static void

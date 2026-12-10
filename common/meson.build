@@ -73,15 +73,6 @@ flatpak_permission_gdbus = gnome.gdbus_codegen(
   namespace : 'XdpDbus',
 )
 
-systemd_gdbus = gnome.gdbus_codegen(
-  'flatpak-systemd-dbus-generated',
-  sources: [
-    '../data/org.freedesktop.systemd1.xml',
-  ],
-  interface_prefix : 'org.freedesktop.systemd1.',
-  namespace : 'Systemd',
-)
-
 variant_schema_compiler_command = [
   variant_schema_compiler,
 ]
@@ -123,7 +114,6 @@ built_headers = [
   flatpak_gdbus[1],
   flatpak_document_gdbus[1],
   flatpak_permission_gdbus[1],
-  systemd_gdbus[1],
   flatpak_variant[1],
 ]
 
@@ -248,7 +238,7 @@ libflatpak_common = static_library(
   gnu_symbol_visibility : 'hidden',
   include_directories : [common_include_directories],
   install : false,
-  sources : enums + public_headers + sources + built_sources + flatpak_permission_gdbus + systemd_gdbus + [
+  sources : enums + public_headers + sources + built_sources + flatpak_permission_gdbus + [
     flatpak_variant[0],
     flatpak_variant[1],
   ],
